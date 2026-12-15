@@ -88,3 +88,25 @@ test('keyboard focus follows the diamond and remains distinct from persistent se
  const id=await node.getAttribute('data-node-id');assert.equal(await page.locator('.doc-target').getAttribute('id'),id);
  await page.locator('#zoom-fit').focus();assert.equal((await focus()).visible,false);assert.equal(await target.getAttribute('aria-pressed'),'true');assert.notEqual(await node.locator('.diagram-node-shape').evaluate(el=>getComputedStyle(el).filter),'none');
 });
+
+for (const narrow of [true,false]) test('explanation precedes controls after reopening the reader '+(narrow?'narrow':'wide'),async t=>{
+ const f=fixture(t,'code'),page=await open(t,f);
+ const node=f.graph.flows[0].nodes.find(n=>n.expandFlowId);
+ if(narrow)await page.locator('#resize-right').press('Home');
+ await select(page,node.id).click();
+ const article=page.locator('#document-article');
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>document.querySelector('#document-article').clientWidth===0);
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>{
+  const box=document.querySelector('#document-article').getBoundingClientRect();
+  const section=document.querySelector('.doc-target');
+  const heading=section.firstElementChild.getBoundingClientRect();
+  const paragraph=section.querySelector(':scope > p').getBoundingClientRect();
+  return heading.top>=box.top && paragraph.top+24<=box.bottom;
+ });
+ assert.equal(await page.locator('.doc-target > .section-actions').evaluate(el=>el.previousElementSibling.tagName),'P');
+ await article.evaluate(el=>{el.scrollTop=0;});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await article.evaluate(el=>el.scrollTop),0);
+});

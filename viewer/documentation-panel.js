@@ -150,7 +150,8 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         const expand = document.createElement('button'); expand.type = 'button'; expand.className = 'section-expand'; expand.dataset.sectionAction = 'expand'; expand.dataset.sectionId = id;
         expand.textContent = 'Open detail'; expand.setAttribute('aria-label', `Open detail for ${association.entity.label}`); actions.append(expand);
       }
-      section.firstElementChild.after(actions);
+      // Keep the heading and its explanation together, before nested steps.
+      section.insertBefore(actions, section.querySelector(':scope > .markdown-section'));
       view.actions.push(actions);
     }
   }
@@ -229,7 +230,7 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   }
   function populateDocuments() {
     byId('document-picker').replaceChildren(...references.map((ref, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = ref.path + (ref.anchor ? `#${ref.anchor}` : ''); return option; }));
-    byId('document-picker').disabled = references.length === 0;
+    byId('document-picker').hidden = references.length < 2;
   }
   function setContext(nextSample, nextFlow, nextSelection, refresh = false, locate = true) {
     sample = nextSample; flow = nextFlow; selected = nextSelection;
@@ -243,7 +244,7 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     populateDocuments();
     if (!sameProcess || refresh) renderDocument(references[0]);
     if (locate && currentView) locateSelection();
-    if (selected && byId('document-status').textContent) byId('document-context').textContent = byId('document-status').textContent;
+    if (selected && byId('document-status').textContent) byId('document-context').textContent = byId('document-status').textContent + ' ' + flow.label;
     const previousSource = byId('source-picker').value;
     const evidence = selected ? globalThis.pFlow.evidenceIds(entity) : flow ? [...(flow.nodes || []), ...(flow.edges || [])].flatMap(globalThis.pFlow.evidenceIds) : [];
     sourceIds = [...new Set(evidence)]; populateSources(sourceIds.includes(previousSource) ? previousSource : undefined);
@@ -256,6 +257,14 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('artifact-facts').replaceChildren(...facts.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     if (locate && selected) reveal();
   }
+  // Restore the selected passage once after a collapsed reader becomes visible.
+  // Ordinary scrolling and resizing must not pull the reader back to the heading.
+  let collapsed = false;
+  new ResizeObserver(([entry]) => {
+    const hidden = entry.contentRect.width === 0;
+    if (collapsed && !hidden) reveal();
+    collapsed = hidden;
+  }).observe(byId('documentation-content'));
   byId('source-picker').addEventListener('change', renderSource);
   byId('document-picker').addEventListener('change', () => renderDocument(references[Number(byId('document-picker').value)]));
   return { setContext, openSource, openDocument, reveal, prepareSearch, openSearch };
