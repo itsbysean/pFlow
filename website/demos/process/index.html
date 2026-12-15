@@ -3,41 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-923KBSVZitmcRlhWihuaQH/7oyI7FTAjxvdq0lXsLAQ='; style-src 'sha256-Sku/ZU8WRQcv58SHDaJlgyh2r2wCGpGvPnO8X5jKMlY='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MEjuigBruGMcvJgEOM9ScXN0ujvcfosRfSYfjkRl1To='; style-src 'sha256-6gizc6yQYkFxuT9IC8cnOu512Joz5DXqCiJQLps/I+M='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>pFlow — Process explorer</title>
   <style>:root {
   color-scheme: light;
-  --canvas: #f4f7fb;
-  --surface: #ffffff;
-  --surface-soft: #f9fbfe;
-  --line: #e3e8f0;
-  --line-strong: #cbd5e4;
-  --text: #17233b;
-  --muted: #606d84;
-  --faint: #8490a3;
-  --blue: #2163dc;
-  --blue-soft: #eaf2ff;
-  --purple: #864bc5;
-  --purple-soft: #f4edfc;
-  --gray: #697386;
-  --gray-soft: #eef1f5;
-  --orange: #a85c0c;
-  --orange-soft: #fff4e4;
-  --red: #c03d47;
-  --red-soft: #fff0f1;
-  --green: #4b8264;
-  --grid-dot: #dde5f0;
-  --shadow: 0 1px 4px #22375b06;
-  --node-hover-mix: 10%;
-  --node-selection-mix: 18%;
-  --node-glow-mix: 25%;
-  --radius: 7px;
+  /* Local fonts and flat reading surfaces. Only the process cards have depth. */
+  --canvas: #fffaf0;
+  --surface: #fff;
+  --surface-soft: #faf5e8;
+  --surface-card: #f5f0e0;
+  --text: #0a0a0a;
+  --body: #3a3a3a;
+  --muted: #626262;
+  --faint: #787878;
+  --line: #e5e5e5;
+  --line-strong: #d2d2ce;
+  --teal: #1a3a3a;
+  --pink: #ff4d8b;
+  --lavender: #b8a4ed;
+  --peach: #ffb084;
+  --ochre: #e8b94a;
+  --mint: #a4d4c5;
+  --coral: #ff6b5a;
+  --blue: var(--teal);
+  --blue-soft: #e0f1eb;
+  --purple: #573b86;
+  --purple-soft: #efeafa;
+  --gray: #50605c;
+  --gray-soft: var(--surface-card);
+  --orange: #804611;
+  --orange-soft: #fff0ce;
+  --red: #942d26;
+  --red-soft: #ffe6df;
+  --green: #23634e;
+  --grid-dot: #dfdace;
+  --cast: 26 58 58;
+  --shadow: none;
+  --node-hover-mix: 6%;
+  --node-selection-mix: 12%;
+  --radius: 16px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --display: "Plain Black", var(--sans);
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -112,19 +123,22 @@ h3 { font-size: 12px; font-weight: 650; }
 .diagram-svg.is-panning { cursor: grabbing; }
 .diagram-svg:focus-visible { outline-offset: -3px; }
 .diagram-container .workspace-state { position: absolute; left: 50%; top: 50%; width: calc(100% - 48px); transform: translate(-50%, -50%); }
-.diagram-node { --node-color: var(--blue); --node-fill: var(--blue-soft); }
-.diagram-node.node-library { --node-color: var(--purple); --node-fill: var(--purple-soft); }
-.diagram-node.node-system, .diagram-node.node-terminal, .diagram-node.node-unresolved { --node-color: var(--gray); --node-fill: var(--gray-soft); }
-.diagram-node.node-condition { --node-color: var(--orange); --node-fill: var(--orange-soft); }
-.diagram-node.node-failure { --node-color: var(--red); --node-fill: var(--red-soft); }
-.diagram-node-shape { fill: var(--node-fill); stroke: var(--node-color); stroke-width: 1.4; }
+/* Saturated stock keeps its own ink and cut edge in both themes. */
+.diagram-node { --node-fill: var(--lavender); --node-ink: #0a0a0a; --node-color: color-mix(in srgb, var(--node-fill) 68%, var(--node-ink)); }
+.diagram-node.node-library { --node-fill: var(--peach); }
+.diagram-node.node-system { --node-fill: var(--teal); --node-ink: #fff; }
+.diagram-node.node-terminal { --node-fill: var(--mint); }
+.diagram-node.node-unresolved { --node-fill: var(--surface-card); --node-ink: var(--text); --node-color: var(--gray); }
+.diagram-node.node-condition { --node-fill: var(--ochre); }
+.diagram-node.node-failure { --node-fill: var(--coral); }
+.diagram-node-shape { fill: var(--node-fill); stroke: var(--node-color); stroke-width: .8; }
 .node-expandable { cursor: pointer; }
 .diagram-node-select, .diagram-edge, .diagram-edge-label, .diagram-expand-control { cursor: pointer; }
 .diagram-node-select:hover .diagram-node-shape { fill: color-mix(in srgb, var(--node-color) var(--node-hover-mix), var(--node-fill)); }
 .diagram-node.is-selected .diagram-node-shape {
-  fill: color-mix(in srgb, var(--node-color) var(--node-selection-mix), var(--node-fill));
-  stroke-width: 2;
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--node-color) var(--node-glow-mix), transparent));
+  fill: color-mix(in srgb, var(--node-ink) var(--node-selection-mix), var(--node-fill));
+  stroke-width: 2.4;
+  filter: drop-shadow(0 2px 1px rgb(var(--cast) / .14)) drop-shadow(0 5px 5px rgb(var(--cast) / .12));
 }
 /* A keyboard-only contour follows the actual shape; selection has no outer box. */
 .diagram-node-select, .diagram-node-select:focus-visible { outline: none; }
@@ -132,14 +146,14 @@ h3 { font-size: 12px; font-weight: 650; }
 .diagram-node-select:focus-visible .diagram-node-focus { display: block; }
 .diagram-node-select:focus-visible, .diagram-expand-control:focus-visible, .diagram-edge:focus-visible { outline-offset: 3px; }
 .node-recursive .diagram-expand-control { cursor: help; }
-.diagram-expand-control rect { fill: var(--surface); stroke: var(--node-color); stroke-width: 1; }
+.diagram-expand-control rect { fill: var(--node-ink); stroke: var(--node-ink); stroke-width: 1; }
 .diagram-expand-control:hover rect, .diagram-expand-control:focus-visible rect { stroke-width: 2.5; }
-.diagram-expand-hint { font: 600 13px var(--sans); fill: var(--node-color); pointer-events: none; }
+.diagram-expand-hint { font: 600 13px var(--sans); fill: var(--node-fill); pointer-events: none; }
 .node-unresolved .diagram-node-shape { stroke-dasharray: 3 3; }
 .node-remote .diagram-node-shape { stroke-dasharray: 8 4; }
-.diagram-node-name { font: 600 12px var(--sans); fill: var(--text); }
-.diagram-node-type { font: 10px var(--sans); fill: var(--text); }
-.diagram-node-source { font: 9px var(--mono); fill: var(--text); }
+.diagram-node-name { font: 600 14px var(--sans); fill: var(--node-ink); }
+.diagram-node-type { font: 500 11px var(--sans); fill: var(--node-ink); }
+.diagram-node-source { font: 10px var(--mono); fill: var(--node-ink); }
 .diagram-edge, .diagram-edge-label { --edge-color: var(--gray); }
 .edge-call { --edge-color: var(--blue); }
 .edge-branch { --edge-color: var(--orange); }
@@ -155,7 +169,7 @@ h3 { font-size: 12px; font-weight: 650; }
 .mode-unknown .diagram-edge-path { stroke-dasharray: 1 4; }
 .diagram-edge-label rect { fill: var(--surface); stroke: var(--line); stroke-width: .5; }
 .diagram-edge-label.is-selected rect { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
-.diagram-edge-label text { font: 10px var(--sans); fill: var(--text); }
+.diagram-edge-label text { font: 500 11px var(--sans); fill: var(--body); }
 .diagram-arrow { fill: var(--gray); }
 .arrow-call { fill: var(--blue); }.arrow-branch { fill: var(--orange); }.arrow-async { fill: var(--purple); }.arrow-exception { fill: var(--red); }
 .toolbar-actions button:not(:disabled):hover { background: var(--blue-soft); color: var(--blue); border-radius: 3px; }
@@ -169,9 +183,14 @@ h3 { font-size: 12px; font-weight: 650; }
 .diagram-container[aria-busy="true"] .workspace-glyph { opacity: .5; }
 .diagram-legend { list-style: none; padding: 9px var(--space-4); display: flex; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--line); font-size: 9px; color: var(--muted); }
 .diagram-legend li { display: flex; align-items: center; gap: 5px; }
-.legend-dot { width: 6px; height: 6px; border-radius: 2px; background: var(--gray); }
+.legend-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--gray); }
 .legend-dot.unresolved { background: var(--surface); border: 1px dashed var(--gray); }
-.internal { background: var(--blue); }.library { background: var(--purple); }.system { background: var(--gray); }.condition { background: var(--orange); }.failure { background: var(--red); }
+.legend-dot.internal { background: var(--lavender); }
+.legend-dot.library { background: var(--peach); }
+.legend-dot.system { background: var(--teal); border: 1px solid var(--gray); }
+.legend-dot.condition { background: var(--ochre); transform: rotate(45deg); }
+.legend-dot.failure { background: var(--coral); }
+.legend-dot.terminal { background: var(--mint); border-radius: 50%; }
 .inspector { grid-column: 3; grid-row: 1; overflow-y: auto; }
 .inspector .panel-heading { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .detail-identity { display: flex; align-items: flex-start; gap: 10px; padding: var(--space-4) var(--space-3) 8px; }
@@ -230,7 +249,14 @@ h3 { font-size: 12px; font-weight: 650; }
 .markdown-body li { margin: 5px 0; }
 .markdown-body code { font: 10px var(--mono); }
 .markdown-link { display: inline; border: 0; background: transparent; padding: 0; color: var(--blue); font: inherit; text-decoration: underline; overflow-wrap: anywhere; }
-.markdown-section.doc-target { border-left: 2px solid var(--blue); background: var(--blue-soft); padding: 5px 10px; margin: 8px 0; }
+/* Scope the mark to the selected text. A flow contains its child sections. */
+.markdown-section { padding-block: 1px; }
+.markdown-section.doc-target > :first-child {
+  color: var(--text);
+  border-inline-start: 4px solid var(--lavender);
+  padding-inline-start: 10px;
+  margin-inline-start: -14px;
+}
 .markdown-body table { border-collapse: collapse; width: 100%; font-size: 10px; }
 .markdown-body th, .markdown-body td { border: 1px solid var(--line); padding: 6px; text-align: left; }
 .markdown-body .markdown-source-reference { font: 9px/1.6 var(--mono); }
@@ -240,11 +266,14 @@ h3 { font-size: 12px; font-weight: 650; }
 #summary-exits { padding-left: 18px; font-size: 11px; }
 .document-article h2 { font-size: 15px; margin-bottom: 8px; }
 .document-article h3 { margin: var(--space-3) 0 5px; }
-.document-article p { color: var(--muted); }
+
 .document-facts { align-self: start; margin: 12px 10px 12px 0; padding: 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-soft); }
 .document-facts h3 { font-size: 10px; margin-bottom: 8px; }
 .source-view, .summary-view { display: block; padding: var(--space-4) var(--space-5); }
 .source-view h2, .summary-view h2 { margin-bottom: var(--space-2); }
+.source-view label { display: block; margin-bottom: var(--space-3); font-size: 12px; color: var(--muted); }
+#source-picker { display: block; padding: 8px; border-radius: 8px; font-size: 12px; text-overflow: ellipsis; }
+#source-picker:focus-visible { outline-offset: 2px; }
 .source-location { color: var(--muted); font: 10px var(--mono); overflow-wrap: anywhere; }
 pre { margin: var(--space-3) 0; border: 1px solid var(--line); border-radius: 5px; padding: var(--space-3); background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.7 var(--mono); }
 .summary-view > p { max-width: 720px; margin-bottom: var(--space-3); }
@@ -275,7 +304,7 @@ pre { margin: var(--space-3) 0; border: 1px solid var(--line); border-radius: 5p
 
 .markdown-body mark.search-match { background: var(--orange-soft); color: inherit; border-bottom: 1px solid var(--orange); border-radius: 2px; }
 .markdown-body mark.search-match:focus { outline: 2px solid var(--blue); outline-offset: 2px; }
-.markdown-section.doc-flash { outline: 2px solid var(--orange); outline-offset: -2px; }
+.markdown-section.doc-flash > :first-child { border-color: var(--pink); }
 .section-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .section-actions button { border: 1px solid var(--line-strong); border-radius: 4px; padding: 4px 7px; background: var(--surface); color: var(--blue); font-size: 11px; }
 .section-actions button:hover { background: var(--blue-soft); }
@@ -292,29 +321,75 @@ pre { margin: var(--space-3) 0; border: 1px solid var(--line); border-radius: 5p
 /* pFlow shell: three columns, one document renderer, no bottom region. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101827; --surface: #172236; --surface-soft: #1c2a40;
-  --line: #30415a; --line-strong: #536984; --text: #edf3ff;
-  --muted: #b3c2d9; --faint: #92a5c0; --blue: #85b4ff; --blue-soft: #203d63;
-  --purple: #ceacff; --purple-soft: #3b2d56; --gray: #b4c1d6; --gray-soft: #2c3b50;
-  --orange: #ffd190; --orange-soft: #4c3824; --red: #ffacb5; --red-soft: #502e3b;
-  --green: #8ccba6; --grid-dot: #34445c; --shadow: none;
+  --canvas: #151515;
+  --surface: #202020;
+  --surface-soft: #292929;
+  --surface-card: #343434;
+  --line: #404040;
+  --line-strong: #646464;
+  --text: #f2f2f2;
+  --body: #dedede;
+  --muted: #bebebe;
+  --faint: #a3a3a3;
+  --grid-dot: #393939;
+  --cast: 0 0 0;
+  --pink: var(--text);
+  --lavender: #959595;
+  --peach: #aaaaaa;
+  --teal: #777;
+  --ochre: #ccc;
+  --mint: #858585;
+  --coral: #ddd;
+  --blue: var(--text);
+  --purple: var(--body);
+  --gray: var(--muted);
+  --green: var(--body);
+  --orange: var(--body);
+  --red: var(--text);
+  --blue-soft: var(--surface-card);
+  --purple-soft: var(--surface-card);
+  --gray-soft: var(--surface-soft);
+  --orange-soft: var(--surface-card);
+  --red-soft: var(--surface-card);
+  accent-color: var(--text);
 }
+:root[data-theme="dark"] .diagram-node {
+  --node-ink: var(--text);
+  --node-fill: var(--surface-soft);
+  --node-color: var(--lavender);
+}
+:root[data-theme="dark"] .node-library { --node-color: var(--peach); }
+:root[data-theme="dark"] .node-condition { --node-color: var(--ochre); }
+:root[data-theme="dark"] .node-terminal { --node-color: var(--mint); }
+:root[data-theme="dark"] .node-failure { --node-color: var(--coral); }
+:root[data-theme="dark"] .node-system { --node-color: var(--teal); }
+:root[data-theme="dark"] .node-unresolved { --node-color: var(--gray); }
+:root[data-theme="dark"] .diagram-node.is-selected {
+  --node-ink: var(--canvas);
+  --node-fill: var(--text);
+}
+:root[data-theme="dark"] .diagram-node.is-selected .diagram-node-shape {
+  fill: var(--node-fill);
+  filter: drop-shadow(1px 2px 0 #000);
+}
+:root[data-theme="dark"] .card-backing { filter: none; }
+:root[data-theme="dark"] .diagram-edge-label.is-selected rect { fill: var(--text); }
+:root[data-theme="dark"] .diagram-edge-label.is-selected text { fill: var(--canvas); }
 body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .app-header { flex: 0 0 64px; display: grid; grid-template-columns: minmax(130px, 1fr) minmax(240px, 680px) minmax(120px, 1fr); gap: 20px; padding: 0 24px; }
-.brand { font-size: 26px; color: var(--text); }
+.brand { font: 500 28px/1 var(--display); letter-spacing: -1px; color: var(--text); }
 .brand-mark { width: 34px; height: 34px; }
-.search-control { width: 100%; margin: 0; padding: 8px 12px; font-size: 13px; border-color: var(--line-strong); }
+.search-control { width: 100%; height: 44px; margin: 0; padding: 0 16px; font-size: 14px; border-radius: 12px; }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 .header-actions button { background: transparent; border: 0; padding: 7px 9px; border-radius: 5px; }
 .header-actions button:hover { background: var(--blue-soft); color: var(--blue); }
 #theme-toggle { font-size: 22px; line-height: 1; }
-.app-layout { --left-width: 280px; --right-width: 420px; flex: 1; min-height: 0; height: auto; margin: 0 4px 4px; gap: 0; grid-template-columns: var(--left-width) 8px minmax(0, 1fr) 8px var(--right-width); grid-template-rows: minmax(0, 1fr); }
+.app-layout { --left-width: 280px; --right-width: 420px; flex: 1; min-height: 0; height: auto; margin: 0 6px 8px; gap: 0; grid-template-columns: var(--left-width) 8px minmax(0, 1fr) 8px var(--right-width); grid-template-rows: minmax(0, 1fr); }
 .navigator { grid-column: 1; grid-row: 1; background: var(--surface); }
 .workspace { grid-column: 3; grid-row: 1; min-height: 0; overflow-y: auto; }
 .workspace > :not(.diagram-container) { flex-shrink: 0; }
 .documentation { grid-column: 5; grid-row: 1; min-height: 0; }
 .panel-heading { min-height: 48px; padding: 0 14px; }
-.panel-heading h2 { font-size: 15px; }
 .panel-toggle { margin-left: auto; width: 28px; height: 30px; padding: 0; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); font-size: 20px; border-radius: 4px; }
 .panel-toggle:hover { background: var(--blue-soft); color: var(--blue); }
 .panel-collapsed .panel-heading { padding: 8px 4px; border: 0; justify-content: center; }
@@ -325,7 +400,7 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 .explorer-filter input, .explorer-filter select { width: 100%; min-width: 0; padding: 7px 9px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; }
 .bundle-heading { padding: 12px 14px 3px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .group-heading { font-size: 12px; padding: 10px 14px; }
-.entry-button { font-size: 12px; padding: 11px 14px 11px 24px; }
+.entry-button { font-size: 14px; padding: 12px 16px; }
 .panel-divider { position: relative; cursor: col-resize; touch-action: none; border-radius: 3px; }
 #resize-left { grid-column: 2; grid-row: 1; } #resize-right { grid-column: 4; grid-row: 1; }
 .panel-divider::after { content: ''; position: absolute; left: 3px; top: calc(50% - 16px); height: 32px; width: 2px; border-radius: 2px; background: var(--line-strong); }
@@ -333,7 +408,7 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 .panel-divider[aria-disabled="true"] { cursor: default; }
 .panel-divider[aria-disabled="true"]::after { display: none; }
 .is-resizing, .is-resizing * { cursor: col-resize !important; user-select: none !important; }
-.workspace-heading h1 { font-size: 20px; }
+.workspace-heading h1 { font: 600 24px/1.3 var(--sans); letter-spacing: -.3px; }
 .workspace-heading > div { min-width: 0; }
 .workspace-heading h1, .workspace-heading p { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .workspace-heading p { font-size: 12px; }
@@ -350,13 +425,13 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 .document-view { display: flex; flex-direction: column; min-height: 0; }
 .document-outline { flex: 0 0 auto; max-height: 110px; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: row; flex-wrap: wrap; gap: 3px; padding: 8px; margin: 0; }
 .document-outline button { font-size: 11px; }
-.document-article { flex: 1; min-height: 0; padding: 16px 18px; font-size: 13px; }
+.document-article { flex: 1 0 220px; min-height: 220px; overflow-anchor: none; padding: 12px 24px; font-size: 16px; }
 .document-facts { flex: 0 0 auto; margin: 0 12px 10px; max-height: 100px; overflow: auto; }
 .document-facts .metadata-grid { grid-template-columns: 70px minmax(0, 1fr); }
 .document-facts h3 { margin-bottom: 5px; }
-.markdown-body p { line-height: 1.75; }
-.markdown-body h2 { font-size: 17px; }
-.markdown-body h3, .markdown-body h4 { font-size: 14px; }
+.markdown-body p { line-height: 1.55; color: var(--body); }
+.markdown-body code, .markdown-body table, .markdown-body .markdown-source-reference { font-size: 12px; }
+.markdown-body h4 { font-size: 16px; }
 .inspector { display: block; min-height: 0; overflow: auto; }
 .inspector .panel-heading { position: static; }
 .source-view, .summary-view { padding: 16px; }
@@ -405,11 +480,11 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 
 /* One narrative, with evidence and technical information disclosed on demand. */
 .documentation-content { overflow-y: auto; }
-#view-documentation { flex: 1 0 360px; min-height: 260px; }
+#view-documentation { flex: 1 0 auto; min-height: 360px; }
 #document-contents { flex: 0 0 auto; border-bottom: 1px solid var(--line); }
-#document-contents > summary, .explanation-disclosure > summary, .document-facts > summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
+#document-contents > summary, .explanation-disclosure > summary, .document-facts > summary { padding: 7px 14px; cursor: pointer; font-weight: 600; }
 .explanation-disclosure { flex: 0 0 auto; border-top: 1px solid var(--line); }
-.document-facts { align-self: stretch; margin: 0; padding: 0; max-height: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.document-facts { align-self: stretch; margin: 0; padding: 0; max-height: 144px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
 .document-facts .metadata-grid { padding: 0 14px 10px; }
 .explanation-disclosure > div { max-height: 420px; overflow: auto; }
 .navigator-branch { margin: 3px 10px 6px 22px; font-size: 12px; }
@@ -424,17 +499,107 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
 .diagram-edge-label.is-related rect { stroke: var(--blue); }
 .diagram-node.is-muted:focus-within, .diagram-edge.is-muted:focus-visible { opacity: 1; }
 .exception-hidden { display: none; }
+
+/* Grain is confined to the diagram. Text panels and controls remain flat. */
+.paper-fibre { position: absolute; }
+.paper-grain {
+  pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+}
+:root[data-theme="dark"] .paper-grain { mix-blend-mode: screen; opacity: .035; }
+.diagram-container { background-color: var(--canvas); background-size: 20px 20px; }
+.card-backing {
+  fill: var(--node-color); pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(var(--cast) / .14)) drop-shadow(1px 3px 3px rgb(var(--cast) / .09));
+}
+.card-fold { pointer-events: none; fill: var(--node-color); }
+.card-fold path + path { fill: color-mix(in srgb, var(--node-fill) 50%, white); }
+.diagram-legend { font-size: 11px; }
+.brand-mark { fill: var(--lavender); stroke: none; }
+.brand-mark path:first-child { fill: var(--pink); }
+.brand-mark path:last-child { fill: var(--mint); }
+.search-control:focus-within { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.search-control kbd { font-size: 11px; }
+#open-docs {
+  background: var(--text); color: var(--surface); min-width: 44px; min-height: 44px;
+  border-radius: 12px; font: 600 14px/1 var(--sans); padding: 12px 20px;
+}
+.panel-heading h2 { font-size: 16px; }
+.panel-heading { gap: 8px; min-height: 56px; padding-inline: 16px; }
+.panel-toggle { border-radius: 8px; }
+.count, .subtle-badge { border: none; border-radius: 9999px; background: var(--surface-card); color: var(--body); font: 500 12px/1.4 var(--sans); padding: 4px 8px; height: auto; }
+.group-heading { color: var(--muted); font-size: 13px; font-weight: 500; align-items: center; }
+.group-heading .group-symbol { color: var(--blue); font-size: 12px; }
+.entry-list { padding-inline: 8px; }
+.entry-button { border: none; border-radius: 12px; }
+.entry-button::before { content: ''; width: 10px; height: 10px; background: var(--lavender); border-radius: 3px; }
+.entry-button[aria-pressed="true"] { background: var(--surface-card); color: var(--text); font-weight: 600; }
+.entry-button[aria-pressed="true"]::before { background: var(--pink); transform: rotate(45deg); }
+.navigation-controls button, .breadcrumbs button, .toolbar-actions button, .flow-chooser select {
+  border-radius: 8px; font-size: 12px;
+}
+.eyebrow { font: 600 11px/1.4 var(--sans); text-transform: uppercase; letter-spacing: 1.5px; }
+.workspace-heading { padding: 16px; }
+#show-exceptions { accent-color: var(--blue); }
+#clear-selection { color: var(--body); background: transparent; border: none; font-size: 12px; }
+.document-reference { margin: 4px 16px 8px; font-size: 11px; }
+.document-toolbar { padding: 8px 16px; }
+#document-context { font-size: 13px; }
+.markdown-body { word-break: keep-all; overflow-wrap: anywhere; }
+.markdown-body h2, .markdown-body h3 { font: 600 18px/1.4 var(--sans); }
+.markdown-body .doc-target > :first-child { font: 600 24px/1.3 var(--sans); letter-spacing: -.3px; }
+.markdown-body .source-link {
+  font: 600 12px/1.4 var(--sans); text-decoration: none; white-space: nowrap; padding: 2px 4px;
+  background: var(--blue-soft); border-radius: 6px;
+}
+.markdown-body .source-link:hover { text-decoration: underline; }
+.section-actions { margin: 12px 0 16px; gap: 12px; }
+.section-actions button { background: transparent; color: var(--blue); border: 0; padding: 6px 0; font: 600 13px/1.4 var(--sans); }
+.section-expand::after { content: ' ↗'; }
+.markdown-section + .markdown-section { border-top: 1px solid var(--line); margin-top: 12px; }
+summary::marker { color: var(--muted); }
+.documentation { container-type: inline-size; }
+@container (max-width: 350px) {
+  .documentation > .panel-heading { padding-inline: 8px; gap: 4px; }
+  .panel-heading h2 { font-size: 14px; }
+  #clear-selection { width: 60px; padding-inline: 0; overflow-wrap: normal; line-height: 1.3; text-align: center; }
+  .document-article { padding-inline: 16px 12px; font-size: 14px; }
+  .markdown-body .doc-target > :first-child { font-size: 18px; }
+  .section-actions { gap: 8px; }
+  .section-actions button { font-size: 12px; }
+}
+@media (max-width: 800px) {
+  #open-docs { padding-inline: 10px; }
+  .workspace-heading { padding: 8px 12px; }
+  .navigation-controls button, .toolbar-actions button { font-size: 11px; }
+}
 </style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </head>
 <body>
   <a class="skip-link" href="#workspace">Skip to process workspace</a>
   <header class="app-header">
     <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m12 9 4-6 4 6M4 26l7-12 7 12H4Zm10 0 7-12 7 12H14Z" /></svg>
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 8 16 1l14 7-14 7Z" /><path d="M2 16 16 9l14 7-14 7Z" /><path d="M2 24 16 17l14 7-14 7Z" /></svg>
       <span>pFlow</span>
     </div>
     <div class="search-control" id="search-control" role="search" aria-label="Architecture documentation search">
-      <span aria-hidden="true">⌕</span>
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6" /><path d="m13 13 5 5" /></svg>
       <label class="sr-only" for="global-search">Search documentation</label>
       <input id="global-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" placeholder="Search documentation…" autocomplete="off" spellcheck="false">
       <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
@@ -493,7 +658,7 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
         <li><span class="legend-dot system"></span>External system</li>
         <li><span class="legend-dot condition"></span>Condition</li>
         <li title="An exceptional transfer, when recorded in the process"><span class="legend-dot failure"></span>Exception path</li>
-        <li title="A documented exit from this flow; read its label for the outcome"><span class="legend-dot system"></span>Outcome</li>
+        <li title="A documented exit from this flow; read its label for the outcome"><span class="legend-dot terminal"></span>Outcome</li>
         <li title="Dashed border: this step or boundary is unresolved. Read its evidence and documentation for limits."><span class="legend-dot unresolved"></span>Unresolved (dashed border)</li>
       </ul>
     </section>
@@ -511,11 +676,10 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
         <details id="document-contents"><summary>Contents</summary><nav id="document-outline" class="document-outline" aria-label="Document sections"></nav></details>
         <article class="document-article" id="document-article">
           <label class="sr-only" for="document-picker">Documentation reference</label><select id="document-picker"></select>
-          <p id="document-reference" class="document-reference"></p>
           <p id="document-status" class="document-status" role="status"></p>
           <div id="document-body"></div>
         </article>
-        <details class="document-facts"><summary>Document context</summary><dl id="artifact-facts" class="metadata-grid"></dl></details>
+        <details class="document-facts"><summary>Document context</summary><p id="document-reference" class="document-reference"></p><dl id="artifact-facts" class="metadata-grid"></dl></details>
       </div>
       <details id="evidence-disclosure" class="explanation-disclosure"><summary id="tab-source">Evidence references</summary><div id="view-source" class="source-view">
         <h2>Evidence references</h2><label for="source-picker">Recorded evidence</label><select id="source-picker"></select>
@@ -545,8 +709,21 @@ body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; 
       </div>
     </section>
   </main>
+  <!-- One small, seeded fibre tile for every sheet, including offline builds. -->
+  <svg aria-hidden="true" width="0" height="0" class="paper-fibre" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="pulp" x="0" y="0" width="100%" height="100%">
+        <feturbulence type="fractalNoise" baseFrequency=".54 .85" numOctaves="3" seed="17" stitchTiles="stitch" />
+        <fecolormatrix type="saturate" values="0" />
+      </filter>
+      <pattern id="stock" width="160" height="160" patternUnits="userSpaceOnUse">
+        <rect width="160" height="160" filter="url(#pulp)" />
+      </pattern>
+    </defs>
+    <rect class="paper-grain" width="100%" height="100%" fill="url(#stock)" aria-hidden="true" />
+  </svg>
   <noscript>Enable JavaScript to explore the embedded architecture documentation.</noscript>
-<script type="application/json" id="pflow-data">[{"key":"architecture.json","title":"Deployment process","architecture":{"modelVersion":"1.0.0","entryPoints":[{"id":"entry_p01","label":"Deployment requested","flowId":"flow_p01","sourceIds":["src_p01"],"trigger":"Deployment requested"}],"flows":[{"id":"flow_p01","label":"Deployment","startNodeId":"node_p01","nodes":[{"id":"node_p01","label":"Prepare package","kind":"operation","sourceIds":["src_p01"],"docs":[{"path":"flows/process.md","anchor":"node_p01"}]},{"id":"node_p02","label":"Run verification","kind":"operation","sourceIds":["src_p02"],"docs":[{"path":"flows/process.md","anchor":"node_p02"}]},{"id":"node_p03","label":"Verification passes?","kind":"decision","sourceIds":["src_p02","src_p03","src_p04"],"docs":[{"path":"flows/process.md","anchor":"node_p03"}]},{"id":"node_p04","label":"Publish package and finish","kind":"terminal","sourceIds":["src_p03"],"docs":[{"path":"flows/process.md","anchor":"node_p04"}]},{"id":"node_p05","label":"Abort deployment and finish","kind":"terminal","sourceIds":["src_p04"],"docs":[{"path":"flows/process.md","anchor":"node_p05"}]}],"edges":[{"id":"edge_p01","from":"node_p01","to":"node_p02","kind":"next","mode":"unknown","sourceIds":["src_p01","src_p02"]},{"id":"edge_p02","from":"node_p02","to":"node_p03","kind":"next","mode":"unknown","sourceIds":["src_p02","src_p03","src_p04"]},{"id":"edge_p03","from":"node_p03","to":"node_p04","kind":"branch","mode":"unknown","sourceIds":["src_p03"],"label":"passes"},{"id":"edge_p04","from":"node_p03","to":"node_p05","kind":"branch","mode":"unknown","sourceIds":["src_p04"],"label":"fails"}],"docs":[{"path":"flows/process.md","anchor":"flow_p01"}]}],"sources":[{"id":"src_p01","path":"architecture/evidence/request.md","startLine":1,"endLine":1},{"id":"src_p02","path":"architecture/evidence/request.md","startLine":2,"endLine":2},{"id":"src_p03","path":"architecture/evidence/request.md","startLine":3,"endLine":3},{"id":"src_p04","path":"architecture/evidence/request.md","startLine":4,"endLine":4}]},"documents":[{"path":"flows/process.md","markdown":"# Deployment process\n\n\u003ca id=\"flow_p01\"\u003e\u003c/a\u003e\n## Deployment\n\nPrepare the package and run verification. Publish only on pass; abort on failure. No additional approval, rollback or retry is described. Evidence: [src_p01], [src_p02], [src_p03], [src_p04].\n\n\u003ca id=\"node_p01\"\u003e\u003c/a\u003e\n### Prepare package\n\nWhen deployment is requested, prepare the package before running verification. No packaging tool or responsible person is specified. Evidence: [src_p01].\n\n\u003ca id=\"node_p02\"\u003e\u003c/a\u003e\n### Run verification\n\nRun verification after package preparation. Its result determines whether the package can be published. The verification tool and checks are unspecified. Evidence: [src_p02].\n\n\u003ca id=\"node_p03\"\u003e\u003c/a\u003e\n### Verification passes?\n\nA passing result leads to package publication. A failing result leads to aborting this deployment; no approval or retry is described. Evidence: [src_p02], [src_p03], [src_p04].\n\n\u003ca id=\"node_p04\"\u003e\u003c/a\u003e\n### Publish package and finish\n\nPublish the prepared package only after verification passes, then finish. The supplied description does not specify a destination or additional approval. Evidence: [src_p03].\n\n\u003ca id=\"node_p05\"\u003e\u003c/a\u003e\n### Abort deployment and finish\n\nStop the deployment when verification fails. No package publication, rollback or retry is described for this outcome. Evidence: [src_p04].\n\n## Source evidence\n\n[src_p01]: ../../evidence/request.md#L1\n[src_p02]: ../../evidence/request.md#L2\n[src_p03]: ../../evidence/request.md#L3\n[src_p04]: ../../evidence/request.md#L4\n","html":"\u003cdiv class=\"markdown-body\"\u003e\u003ch1\u003eDeployment process\u003c/h1\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"flow_p01\"\u003e\u003ch2\u003eDeployment\u003c/h2\u003e\u003cp\u003ePrepare the package and run verification. Publish only on pass; abort on failure. No additional approval, rollback or retry is described. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p01\u003c/button\u003e, \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p02\u003c/button\u003e, \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p03\u003c/button\u003e, \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p04\u003c/button\u003e.\u003c/p\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p01\"\u003e\u003ch3\u003ePrepare package\u003c/h3\u003e\u003cp\u003eWhen deployment is requested, prepare the package before running verification. No packaging tool or responsible person is specified. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p01\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p02\"\u003e\u003ch3\u003eRun verification\u003c/h3\u003e\u003cp\u003eRun verification after package preparation. Its result determines whether the package can be published. The verification tool and checks are unspecified. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p02\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p03\"\u003e\u003ch3\u003eVerification passes?\u003c/h3\u003e\u003cp\u003eA passing result leads to package publication. A failing result leads to aborting this deployment; no approval or retry is described. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p02\u003c/button\u003e, \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p03\u003c/button\u003e, \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p04\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p04\"\u003e\u003ch3\u003ePublish package and finish\u003c/h3\u003e\u003cp\u003ePublish the prepared package only after verification passes, then finish. The supplied description does not specify a destination or additional approval. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p03\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p05\"\u003e\u003ch3\u003eAbort deployment and finish\u003c/h3\u003e\u003cp\u003eStop the deployment when verification fails. No package publication, rollback or retry is described for this outcome. Evidence: \u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p04\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003c/section\u003e\u003ch2\u003eSource evidence\u003c/h2\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p01\u003c/button\u003e — architecture/evidence/request.md:1\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p02\u003c/button\u003e — architecture/evidence/request.md:2\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p03\u003c/button\u003e — architecture/evidence/request.md:3\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003esrc_p04\u003c/button\u003e — architecture/evidence/request.md:4\u003c/p\u003e\u003c/div\u003e","sections":[{"id":"flow_p01","label":"Deployment"},{"id":"node_p01","label":"Prepare package"},{"id":"node_p02","label":"Run verification"},{"id":"node_p03","label":"Verification passes?"},{"id":"node_p04","label":"Publish package and finish"},{"id":"node_p05","label":"Abort deployment and finish"}]},{"path":"index.md","markdown":"# Deployment process\n\nDocumented from developer statements, not repository discovery or runtime verification.\n\n- [Deployment](flows/process.md#flow_p01)\n\n## Coverage\n\nOnly supplied steps, conditions and substeps are documented. Unspecified responsibilities, tools and timing are omitted.\n","html":"\u003cdiv class=\"markdown-body\"\u003e\u003ch1\u003eDeployment process\u003c/h1\u003e\u003cp\u003eDocumented from developer statements, not repository discovery or runtime verification.\u003c/p\u003e\u003cul\u003e\u003cli\u003e\u003cbutton data-document-section=\"flow_p01\" data-document-path=\"flows/process.md\" class=\"markdown-link\" type=\"button\"\u003eDeployment\u003c/button\u003e\u003c/li\u003e\u003c/ul\u003e\u003ch2\u003eCoverage\u003c/h2\u003e\u003cp\u003eOnly supplied steps, conditions and substeps are documented. Unspecified responsibilities, tools and timing are omitted.\u003c/p\u003e\u003c/div\u003e","sections":[]}],"snippets":[{"sourceIds":["src_p01"],"lines":[{"number":1,"text":"When deployment is requested, prepare the package."}]},{"sourceIds":["src_p02"],"lines":[{"number":2,"text":"Then run verification."}]},{"sourceIds":["src_p03"],"lines":[{"number":3,"text":"If verification passes, publish the package and finish."}]},{"sourceIds":["src_p04"],"lines":[{"number":4,"text":"If verification fails, abort deployment and finish."}]}],"findings":[],"diagnostics":[]}]</script><script>const embedded = JSON.parse(document.getElementById('pflow-data').textContent);
+<script type="application/json" id="pflow-data">[{"key":"architecture.json","title":"Deployment process","architecture":{"modelVersion":"1.0.0","entryPoints":[{"id":"entry_p01","label":"Deployment requested","flowId":"flow_p01","sourceIds":["src_p01"],"trigger":"Deployment requested"}],"flows":[{"id":"flow_p01","label":"Deployment","startNodeId":"node_p01","nodes":[{"id":"node_p01","label":"Prepare package","kind":"operation","sourceIds":["src_p01"],"docs":[{"path":"flows/process.md","anchor":"node_p01"}]},{"id":"node_p02","label":"Run verification","kind":"operation","sourceIds":["src_p02"],"docs":[{"path":"flows/process.md","anchor":"node_p02"}]},{"id":"node_p03","label":"Verification passes?","kind":"decision","sourceIds":["src_p02","src_p03","src_p04"],"docs":[{"path":"flows/process.md","anchor":"node_p03"}]},{"id":"node_p04","label":"Publish package and finish","kind":"terminal","sourceIds":["src_p03"],"docs":[{"path":"flows/process.md","anchor":"node_p04"}]},{"id":"node_p05","label":"Abort deployment and finish","kind":"terminal","sourceIds":["src_p04"],"docs":[{"path":"flows/process.md","anchor":"node_p05"}]}],"edges":[{"id":"edge_p01","from":"node_p01","to":"node_p02","kind":"next","mode":"unknown","sourceIds":["src_p01","src_p02"]},{"id":"edge_p02","from":"node_p02","to":"node_p03","kind":"next","mode":"unknown","sourceIds":["src_p02","src_p03","src_p04"]},{"id":"edge_p03","from":"node_p03","to":"node_p04","kind":"branch","mode":"unknown","sourceIds":["src_p03"],"label":"passes"},{"id":"edge_p04","from":"node_p03","to":"node_p05","kind":"branch","mode":"unknown","sourceIds":["src_p04"],"label":"fails"}],"docs":[{"path":"flows/process.md","anchor":"flow_p01"}]}],"sources":[{"id":"src_p01","path":"architecture/evidence/request.md","startLine":1,"endLine":1},{"id":"src_p02","path":"architecture/evidence/request.md","startLine":2,"endLine":2},{"id":"src_p03","path":"architecture/evidence/request.md","startLine":3,"endLine":3},{"id":"src_p04","path":"architecture/evidence/request.md","startLine":4,"endLine":4}]},"documents":[{"path":"flows/process.md","markdown":"# Deployment process\n\n\u003ca id=\"flow_p01\"\u003e\u003c/a\u003e\n## Deployment\n\nPrepare the package and run verification. Publish only on pass; abort on failure. No additional approval, rollback or retry is described. Evidence: [src_p01], [src_p02], [src_p03], [src_p04].\n\n\u003ca id=\"node_p01\"\u003e\u003c/a\u003e\n### Prepare package\n\nWhen deployment is requested, prepare the package before running verification. No packaging tool or responsible person is specified. Evidence: [src_p01].\n\n\u003ca id=\"node_p02\"\u003e\u003c/a\u003e\n### Run verification\n\nRun verification after package preparation. Its result determines whether the package can be published. The verification tool and checks are unspecified. Evidence: [src_p02].\n\n\u003ca id=\"node_p03\"\u003e\u003c/a\u003e\n### Verification passes?\n\nA passing result leads to package publication. A failing result leads to aborting this deployment; no approval or retry is described. Evidence: [src_p02], [src_p03], [src_p04].\n\n\u003ca id=\"node_p04\"\u003e\u003c/a\u003e\n### Publish package and finish\n\nPublish the prepared package only after verification passes, then finish. The supplied description does not specify a destination or additional approval. Evidence: [src_p03].\n\n\u003ca id=\"node_p05\"\u003e\u003c/a\u003e\n### Abort deployment and finish\n\nStop the deployment when verification fails. No package publication, rollback or retry is described for this outcome. Evidence: [src_p04].\n\n## Source evidence\n\n[src_p01]: ../../evidence/request.md#L1\n[src_p02]: ../../evidence/request.md#L2\n[src_p03]: ../../evidence/request.md#L3\n[src_p04]: ../../evidence/request.md#L4\n","html":"\u003cdiv class=\"markdown-body\"\u003e\u003ch1\u003eDeployment process\u003c/h1\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"flow_p01\"\u003e\u003ch2\u003eDeployment\u003c/h2\u003e\u003cp\u003ePrepare the package and run verification. Publish only on pass; abort on failure. No additional approval, rollback or retry is described. Evidence: \u003cbutton aria-label=\"[1] Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003e[1]\u003c/button\u003e, \u003cbutton aria-label=\"[2] Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003e[2]\u003c/button\u003e, \u003cbutton aria-label=\"[3] Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003e[3]\u003c/button\u003e, \u003cbutton aria-label=\"[4] Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003e[4]\u003c/button\u003e.\u003c/p\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p01\"\u003e\u003ch3\u003ePrepare package\u003c/h3\u003e\u003cp\u003eWhen deployment is requested, prepare the package before running verification. No packaging tool or responsible person is specified. Evidence: \u003cbutton aria-label=\"[1] Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003e[1]\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p02\"\u003e\u003ch3\u003eRun verification\u003c/h3\u003e\u003cp\u003eRun verification after package preparation. Its result determines whether the package can be published. The verification tool and checks are unspecified. Evidence: \u003cbutton aria-label=\"[2] Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003e[2]\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p03\"\u003e\u003ch3\u003eVerification passes?\u003c/h3\u003e\u003cp\u003eA passing result leads to package publication. A failing result leads to aborting this deployment; no approval or retry is described. Evidence: \u003cbutton aria-label=\"[2] Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003e[2]\u003c/button\u003e, \u003cbutton aria-label=\"[3] Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003e[3]\u003c/button\u003e, \u003cbutton aria-label=\"[4] Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003e[4]\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p04\"\u003e\u003ch3\u003ePublish package and finish\u003c/h3\u003e\u003cp\u003ePublish the prepared package only after verification passes, then finish. The supplied description does not specify a destination or additional approval. Evidence: \u003cbutton aria-label=\"[3] Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003e[3]\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003csection tabindex=\"-1\" class=\"markdown-section\" id=\"node_p05\"\u003e\u003ch3\u003eAbort deployment and finish\u003c/h3\u003e\u003cp\u003eStop the deployment when verification fails. No package publication, rollback or retry is described for this outcome. Evidence: \u003cbutton aria-label=\"[4] Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003e[4]\u003c/button\u003e.\u003c/p\u003e\u003c/section\u003e\u003c/section\u003e\u003ch2\u003eSource evidence\u003c/h2\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"[1] Inspect evidence architecture/evidence/request.md:1\" title=\"architecture/evidence/request.md:1\" data-source-id=\"src_p01\" class=\"markdown-link source-link\" type=\"button\"\u003e[1]\u003c/button\u003e — architecture/evidence/request.md:1\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"[2] Inspect evidence architecture/evidence/request.md:2\" title=\"architecture/evidence/request.md:2\" data-source-id=\"src_p02\" class=\"markdown-link source-link\" type=\"button\"\u003e[2]\u003c/button\u003e — architecture/evidence/request.md:2\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"[3] Inspect evidence architecture/evidence/request.md:3\" title=\"architecture/evidence/request.md:3\" data-source-id=\"src_p03\" class=\"markdown-link source-link\" type=\"button\"\u003e[3]\u003c/button\u003e — architecture/evidence/request.md:3\u003c/p\u003e\u003cp class=\"markdown-source-reference\"\u003e\u003cbutton aria-label=\"[4] Inspect evidence architecture/evidence/request.md:4\" title=\"architecture/evidence/request.md:4\" data-source-id=\"src_p04\" class=\"markdown-link source-link\" type=\"button\"\u003e[4]\u003c/button\u003e — architecture/evidence/request.md:4\u003c/p\u003e\u003c/div\u003e","sections":[{"id":"flow_p01","label":"Deployment"},{"id":"node_p01","label":"Prepare package"},{"id":"node_p02","label":"Run verification"},{"id":"node_p03","label":"Verification passes?"},{"id":"node_p04","label":"Publish package and finish"},{"id":"node_p05","label":"Abort deployment and finish"}]},{"path":"index.md","markdown":"# Deployment process\n\nDocumented from developer statements, not repository discovery or runtime verification.\n\n- [Deployment](flows/process.md#flow_p01)\n\n## Coverage\n\nOnly supplied steps, conditions and substeps are documented. Unspecified responsibilities, tools and timing are omitted.\n","html":"\u003cdiv class=\"markdown-body\"\u003e\u003ch1\u003eDeployment process\u003c/h1\u003e\u003cp\u003eDocumented from developer statements, not repository discovery or runtime verification.\u003c/p\u003e\u003cul\u003e\u003cli\u003e\u003cbutton data-document-section=\"flow_p01\" data-document-path=\"flows/process.md\" class=\"markdown-link\" type=\"button\"\u003eDeployment\u003c/button\u003e\u003c/li\u003e\u003c/ul\u003e\u003ch2\u003eCoverage\u003c/h2\u003e\u003cp\u003eOnly supplied steps, conditions and substeps are documented. Unspecified responsibilities, tools and timing are omitted.\u003c/p\u003e\u003c/div\u003e","sections":[]}],"snippets":[{"sourceIds":["src_p01"],"lines":[{"number":1,"text":"When deployment is requested, prepare the package."}]},{"sourceIds":["src_p02"],"lines":[{"number":2,"text":"Then run verification."}]},{"sourceIds":["src_p03"],"lines":[{"number":3,"text":"If verification passes, publish the package and finish."}]},{"sourceIds":["src_p04"],"lines":[{"number":4,"text":"If verification fails, abort deployment and finish."}]}],"findings":[],"diagnostics":[]}]</script><script>const embedded = JSON.parse(document.getElementById('pflow-data').textContent);
 globalThis.pFlowSamples = embedded.map(item => ({ key: item.key, title: item.title, architecture: item.architecture }));
 globalThis.pFlowDocuments = Object.fromEntries(embedded.map(item => [item.key, Object.fromEntries(item.documents.map(doc => [doc.path, doc.markdown]))]));
 globalThis.pFlowContent = Object.fromEntries(embedded.map(item => [item.key, { documents: Object.fromEntries(item.documents.map(doc => [doc.path, { html: doc.html, sections: doc.sections }])), snippets: item.snippets, diagnostics: item.diagnostics, findings: item.findings }]));
@@ -1108,7 +1285,11 @@ globalThis.pFlow = globalThis.pFlow || {};
           const marker = element('marker', { id: `${prefix}-arrow-${kind}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto', markerUnits: 'userSpaceOnUse' });
           marker.append(element('path', { d: 'M 0 0 L 10 5 L 0 10 Z', class: `diagram-arrow arrow-${kind}` })); defs.append(marker);
         }
-        scene = element('g', { class: 'diagram-scene' }); svg.append(defs, scene);
+        scene = element('g', { class: 'diagram-scene' });
+        svg.append(defs);
+        const grain = document.querySelector('.paper-fibre .paper-grain');
+        if (grain) svg.append(grain.cloneNode(false));
+        svg.append(scene);
         const textLimits = [];
         // Draw paths first, then label plates, then nodes; arrow tips terminate at real shape borders.
         const paths = element('g'), labels = element('g'); scene.append(paths, labels);
@@ -1146,10 +1327,20 @@ globalThis.pFlow = globalThis.pFlow || {};
           let shape;
           if (node.kind === 'decision') shape = element('polygon', { points: `${width / 2},0 ${width},${height / 2} ${width / 2},${height} 0,${height / 2}` });
           else if (item.category === 'system') shape = element('path', { d: `M 14 0 H ${width} V ${height - 14} L ${width - 14} ${height} H 0 V 14 Z` });
-          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 14 : 6 });
+          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 16 : 12 });
           shape.setAttribute('class', 'diagram-node-shape');
           const focus = shape.cloneNode(false); focus.setAttribute('class', 'diagram-node-focus'); focus.setAttribute('aria-hidden', 'true');
-          select.append(focus, shape);
+          // Offset a matching sheet without changing hit targets or route geometry.
+          const backing = shape.cloneNode(false);
+          backing.setAttribute('class', 'card-backing');
+          backing.setAttribute('aria-hidden', 'true');
+          backing.setAttribute('transform', 'translate(1 2)');
+          select.append(backing, shape, focus);
+          if (item.category === 'internal' && !item.remoteFlow) {
+            const fold = element('g', { class: 'card-fold', transform: `translate(${width - 17} ${height - 17})`, 'aria-hidden': true });
+            fold.append(element('path', { d:'M0 16 V0 L16 16 Z' }), element('path', { d:'M0 0 H16 L0 16 Z' }));
+            select.append(fold);
+          }
           const decision = node.kind === 'decision';
           const lines = globalThis.pFlow.wrapLabel(node.label, decision ? 14 : 27, 2);
           const label = element('text', { class: 'diagram-node-name', x: decision ? width / 2 : 14, y: decision ? 26 : lines.length === 1 ? 26 : 21, 'text-anchor': decision ? 'middle' : 'start' });
@@ -1374,6 +1565,24 @@ globalThis.pFlow = globalThis.pFlow || {};
     if (!normalized.endsWith('.md')) throw new Error('Documentation must reference a Markdown file.');
     return { path: normalized, ...(parts.length === 2 ? { anchor: parts[1] } : {}) };
   }
+  // Definitions may precede prose. Assign numbers by first inline use in this document.
+  function numberCitations(root) {
+    const numbers = new Map();
+    const links = [...root.querySelectorAll('button[data-source-id]')];
+    const assign = link => {
+      const id = link.getAttribute('data-source-id');
+      if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+      link.textContent = `[${numbers.get(id)}]`;
+      link.setAttribute('aria-label', `${link.textContent} Inspect evidence ${link.title}`);
+    };
+    const definitions = [];
+    for (const link of links) {
+      if (link.closest('.markdown-source-reference')) definitions.push(link);
+      else assign(link);
+    }
+    definitions.forEach(assign);
+    return numbers;
+  }
   function renderContractMarkdown(markdown, { path, sources, onDocument = () => {}, onSource = () => {}, document = globalThis.document }) {
     const root = document.createElement('div'); root.className = 'markdown-body';
     const sections = new Map(), headings = [], stack = [], definitions = new Set();
@@ -1385,7 +1594,7 @@ globalThis.pFlow = globalThis.pFlow || {};
     function citation(id) {
       const source = sourceMap.get(id);
       if (!source) { const missing = document.createElement('span'); missing.textContent = `[${id}: reference unavailable]`; return missing; }
-      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); item.setAttribute('aria-label', `Inspect evidence ${item.title}`); return item;
+      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); return item;
     }
     function inline(container, text) {
       const pattern = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\[(src_[A-Za-z0-9_-]+)\]|\*\*([^*]+)\*\*|(?<![\p{L}\p{N}_])__([^_]+)__(?![\p{L}\p{N}_])|\*([^*]+)\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu;
@@ -1456,7 +1665,7 @@ globalThis.pFlow = globalThis.pFlow || {};
       list = undefined; paragraph.push(trim);
     }
     flush(); if (pending) throw new Error('Section anchor has no heading.'); if (fence) throw new Error('Unclosed fenced Markdown block.');
-    return { root, sections, headings };
+    return { root, sections, headings, citations: numberCitations(root) };
   }
   function hydrateContractMarkdown(html, { sources, onDocument, onSource }) {
     const tags = new Set(['DIV', 'SECTION', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'UL', 'OL', 'LI', 'PRE', 'CODE', 'STRONG', 'EM', 'TABLE', 'TR', 'TH', 'TD', 'BUTTON', 'SPAN']);
@@ -1484,7 +1693,7 @@ globalThis.pFlow = globalThis.pFlow || {};
       }
     }
     document.adoptNode(root);
-    return { root, sections, headings };
+    return { root, sections, headings, citations: numberCitations(root) };
   }
   Object.assign(globalThis.pFlow, { resolveDocumentTarget, renderContractMarkdown, hydrateContractMarkdown });
 }());
@@ -1498,10 +1707,14 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   const sources = () => sample?.architecture.sources || [];
   const documents = () => globalThis.pFlowDocuments?.[sample?.key] || {};
   const location = source => globalThis.pFlow.sourceLocation(source);
+  let alignedScrollTop, pendingReveal = false;
   function reveal() {
     if (!currentTarget?.isConnected || byId('view-documentation').hidden) return;
-    const article = byId('document-article');
+    // A new selection can arrive while the panel has no layout box.
+    pendingReveal = !article.clientWidth;
+    if (pendingReveal) return;
     article.scrollTop += currentTarget.getBoundingClientRect().top - article.getBoundingClientRect().top - 10;
+    alignedScrollTop = article.scrollTop;
     // Disclosures can scroll the outer panel independently of the narrative.
     // Keep an explicitly located passage visible without closing those disclosures.
     const reader = byId('documentation-content'), bounds = reader.getBoundingClientRect(), target = currentTarget.getBoundingClientRect();
@@ -1528,8 +1741,12 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('source-unavailable').hidden = Boolean(snippet);
     byId('source-unavailable').textContent = content?.diagnostics?.find(issue => issue.path === source?.id)?.message || (source ? 'Evidence text is not embedded in this artifact. Only the recorded location is available.' : 'No evidence reference is available for this context.');
   }
+  function evidenceLabel(source) {
+    const number = currentView?.rendered.citations.get(source.id);
+    return number ? `[${number}] ${location(source)}` : location(source);
+  }
   function populateSources(selectedId) {
-    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = location(source); return option; }));
+    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = evidenceLabel(source); return option; }));
     byId('source-picker').disabled = !byId('source-picker').options.length;
     if (selectedId) byId('source-picker').value = selectedId;
     renderSource();
@@ -1642,7 +1859,8 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         const expand = document.createElement('button'); expand.type = 'button'; expand.className = 'section-expand'; expand.dataset.sectionAction = 'expand'; expand.dataset.sectionId = id;
         expand.textContent = 'Open detail'; expand.setAttribute('aria-label', `Open detail for ${association.entity.label}`); actions.append(expand);
       }
-      section.firstElementChild.after(actions);
+      // Keep the heading and its explanation together, before nested steps.
+      section.insertBefore(actions, section.querySelector(':scope > .markdown-section'));
       view.actions.push(actions);
     }
   }
@@ -1673,6 +1891,10 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         }
       }
       byId('document-contents').hidden = rendered.headings.length < 2;
+      for (const option of byId('source-picker').options) {
+        const source = sources().find(item => item.id === option.value);
+        if (source) option.textContent = evidenceLabel(source);
+      }
       decorateSections();
       clearSearchHighlights();
       if (target.anchor) markSection(target.anchor, { move: false });
@@ -1721,7 +1943,7 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   }
   function populateDocuments() {
     byId('document-picker').replaceChildren(...references.map((ref, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = ref.path + (ref.anchor ? `#${ref.anchor}` : ''); return option; }));
-    byId('document-picker').disabled = references.length === 0;
+    byId('document-picker').hidden = references.length < 2;
   }
   function setContext(nextSample, nextFlow, nextSelection, refresh = false, locate = true) {
     sample = nextSample; flow = nextFlow; selected = nextSelection;
@@ -1735,7 +1957,11 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     populateDocuments();
     if (!sameProcess || refresh) renderDocument(references[0]);
     if (locate && currentView) locateSelection();
-    if (selected && byId('document-status').textContent) byId('document-context').textContent = byId('document-status').textContent;
+    if (selected && byId('document-status').textContent) {
+      const context = byId('document-context');
+      context.textContent = `Showing ${flow.label} · ${byId('document-status').textContent}`;
+      context.title = context.textContent;
+    }
     const previousSource = byId('source-picker').value;
     const evidence = selected ? globalThis.pFlow.evidenceIds(entity) : flow ? [...(flow.nodes || []), ...(flow.edges || [])].flatMap(globalThis.pFlow.evidenceIds) : [];
     sourceIds = [...new Set(evidence)]; populateSources(sourceIds.includes(previousSource) ? previousSource : undefined);
@@ -1748,6 +1974,17 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('artifact-facts').replaceChildren(...facts.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     if (locate && selected) reveal();
   }
+  // Reflow moves headings when the preceding paragraphs wrap differently.
+  // Only track the selected passage while the reader is still aligned to it.
+  const article = byId('document-article');
+  let previousWidth;
+  new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (width && width !== previousWidth && (pendingReveal || article.scrollTop === alignedScrollTop)) {
+      reveal();
+    }
+    previousWidth = width;
+  }).observe(article);
   byId('source-picker').addEventListener('change', renderSource);
   byId('document-picker').addEventListener('change', () => renderDocument(references[Number(byId('document-picker').value)]));
   return { setContext, openSource, openDocument, reveal, prepareSearch, openSearch };
