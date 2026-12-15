@@ -27277,6 +27277,9 @@ async function prepareLifecycle({ bundleRoot, evidenceRoot, operation = "update"
       if (p.endsWith(".md") && !p.startsWith("..") && existsSync(path14.join(docsRoot, p))) oldDocs[p] = bytesAt(path14.join(bundle, layout.docsRelative), p).toString("utf8");
     }
     const candidateDocNames = /* @__PURE__ */ new Set(["index.md", ...entities(candidateGraph).flatMap((e) => (e.docs || []).map((d) => d.path))]);
+    for (const name of candidateDocNames) {
+      if (!Object.hasOwn(oldDocs, name) && existsSync(path14.join(docsRoot, name))) fail7(`cannot overwrite an unowned document: ${name}`);
+    }
     for (const [name, text2] of Object.entries(candidateDocuments)) {
       const p = relative2(name);
       if (!p.endsWith(".md") || !candidateDocNames.has(p) && !Object.hasOwn(oldDocs, p)) fail7("candidate documents must be canonical Markdown or previously owned documents");
@@ -27286,7 +27289,6 @@ async function prepareLifecycle({ bundleRoot, evidenceRoot, operation = "update"
         rmSync3(dest);
       } else {
         if (typeof text2 !== "string") fail7("candidate Markdown must be text or null");
-        if (existsSync(dest) && !Object.hasOwn(oldDocs, p) && operation !== "full") fail7(`cannot overwrite an unowned document: ${p}`);
         mkdirSync3(path14.dirname(dest), { recursive: true });
         writeFileSync4(dest, text2);
       }
