@@ -265,3 +265,18 @@ test('damaged scopes do not waive an existing prompt fingerprint',async t=>{
  put(path.join(f.bundle,'evidence/one.md'),'Edited original');
  await assert.rejects(()=>recover(f),/confirmed evidence changed/);
 });
+
+test('directory scopes with trailing slashes track the same files and changes',async t=>{
+ const f=fixture(t);
+ f.scopes=[{path:'source///',kind:'code',flowIds:[]}];
+ await create(f);
+ const snapshot=JSON.parse(readFileSync(path.join(f.bundle,'snapshot.json')));
+ assert.equal(snapshot.scopes[0].path,'source');
+ assert.equal(Object.keys(snapshot.files).length,3);
+ put(path.join(f.evidence,'source/one.txt'),'Changed');
+ const plan=await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence});
+ assert.deepEqual(plan.affectedFlows,['flow_one']);
+ const stage=await update(f,{scopes:f.scopes});
+ await stage.apply();
+ assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
+});
