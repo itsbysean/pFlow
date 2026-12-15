@@ -24,6 +24,14 @@ Use the supported small Markdown profile and local navigation, not raw executabl
 
 Give each significant selectable component its own canonical Node section and exact docs backlink. Repeating a Flow overview under several Node anchors does not explain those components. Explain what the component receives or checks, the work it performs, and the result or next handoff, using only evidence already gathered. For a decision, state the actual alternatives and their outcomes. For an external boundary, state the recorded operation, verified destination or unresolved configuration, and relevant failure behavior. Use a short paragraph or a few bullets; do not fill missing information with boilerplate or invented facts.
 
+Lead with the action and its result. Keep the first paragraph short enough for a narrow reader. Separate supported exceptions or alternate outcomes with a paragraph or short list. Do not repeat interface instructions, navigation labels or the parent summary. Omit empty fields. Keep each citation next to the claim it supports. Use the actual source IDs in Markdown. The Viewer assigns display numbers within each document.
+
+Examples of wording, only where supported by the selected evidence (add the actual citations):
+
+- Operation — “Pass the command arguments to the refresh component and return its result.” In a separate paragraph, “**Exception** — The command propagates exceptions to its caller.”
+- Decision — “If the details are complete, prepare access. If details are missing, request them and end this attempt.” Use one bullet per condition for longer alternatives.
+- External call — “Send a GET request to the state service. The host depends on configuration.” Mention the unresolved host only when the evidence establishes that limit.
+
 A component with supported substeps can link to its existing detail Flow. Trivial steps need no artificial explanation; when there is no component-level account, leave the link absent and report that limit. Before building, compare two component sections in the same Flow: their text and citations must support their different roles rather than repeat the same summary.
 
 ## Lifecycle baseline and updates

@@ -20,7 +20,9 @@ The registered refresh command passes its received arguments to `run_refresh`. R
 <a id="node_8b15c706f980"></a>
 ### Invoke refresh component
 
-Call the project-owned refresh component with the command arguments. The command returns its result; an exception continues to the command’s exception exit. Open component detail to inspect the receiving code. Evidence: [src_9eeed4e44319], [src_e8a62f5a06fa].
+Pass the command arguments to the refresh component and return its result. [src_9eeed4e44319] [src_e8a62f5a06fa]
+
+**Exception** — The command propagates exceptions to its caller. [src_9eeed4e44319]
 
 <a id="node_4810507d3d99"></a>
 ### Return result
