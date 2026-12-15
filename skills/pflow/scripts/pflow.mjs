@@ -27060,7 +27060,7 @@ function checkScopes(scopes, graph) {
   const ids = new Set(graph.flows.map((f) => f.id));
   return scopes.map((s) => {
     if (!kinds.includes(s.kind) || !Array.isArray(s.flowIds) || s.flowIds.some((id) => !ids.has(id)) || Object.keys(s).some((k) => !["path", "kind", "flowIds"].includes(k))) fail7("invalid source scope");
-    const name = relative2(s.path);
+    const name = relative2(s.path).replace(/\/$/, "");
     if (name.split("/").some((p) => [".git", ".svn", "node_modules"].includes(p))) fail7("source scopes must exclude VCS metadata and installed dependency trees");
     return { path: name, kind: s.kind, flowIds: sorted2(s.flowIds) };
   }).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
