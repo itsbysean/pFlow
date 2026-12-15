@@ -275,11 +275,14 @@ export async function prepareLifecycle({bundleRoot,evidenceRoot,operation='updat
       if(p.endsWith('.md') && !p.startsWith('..') && existsSync(path.join(docsRoot,p))) oldDocs[p]=bytesAt(path.join(bundle,layout.docsRelative),p).toString('utf8');
     }
     const candidateDocNames=new Set(['index.md',...entities(candidateGraph).flatMap(e=>(e.docs||[]).map(d=>d.path))]);
+    for(const name of candidateDocNames) {
+      if(!Object.hasOwn(oldDocs,name) && existsSync(path.join(docsRoot,name))) fail(`cannot overwrite an unowned document: ${name}`);
+    }
     for(const [name,text] of Object.entries(candidateDocuments)) {
       const p=relative(name);if(!p.endsWith('.md') || (!candidateDocNames.has(p)&&!Object.hasOwn(oldDocs,p))) fail('candidate documents must be canonical Markdown or previously owned documents');
       const dest=path.join(docsRoot,p);
       if(text===null) { if(!Object.hasOwn(oldDocs,p)) fail(`cannot delete an unowned document: ${p}`); rmSync(dest); }
-      else {if(typeof text!=='string') fail('candidate Markdown must be text or null'); if(existsSync(dest)&&!Object.hasOwn(oldDocs,p)&&operation!=='full') fail(`cannot overwrite an unowned document: ${p}`);mkdirSync(path.dirname(dest),{recursive:true});writeFileSync(dest,text);}
+      else {if(typeof text!=='string') fail('candidate Markdown must be text or null'); mkdirSync(path.dirname(dest),{recursive:true});writeFileSync(dest,text);}
     }
     if(Object.keys(oldDocs).length) {
       const retainedDocs=new Set(['index.md',...entities(candidateGraph).flatMap(e=>(e.docs||[]).map(d=>d.path))]);

@@ -186,3 +186,26 @@ test('existing legacy bundles can establish an approved lifecycle baseline and u
  const docs=documents(f);for(const k of Object.keys(docs))docs[k]=docs[k].replaceAll('../../source/','../../../source/');
  const stage=await prepareLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence,operation:'full',fullReplacementApproved:true,documentationId:'doc_fixture',candidateGraph:f.graph,candidateDocuments:docs,scopes:f.scopes,coverage:coverage(f.graph),reviewedFlowIds:f.graph.flows.map(x=>x.id)});await stage.apply();stage.dispose();put(path.join(f.evidence,'source/one.txt'),'legacy updated\n');const change=await update(f);await change.apply();change.dispose();assert.ok(existsSync(path.join(f.bundle,'architecture.json')));assert.equal(existsSync(path.join(f.bundle,'diagrams/architecture.json')),false);assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
 });
+
+async function recover(f, overrides={}) {
+ return update(f,{
+  operation:'full', fullReplacementApproved:true, scopes:f.scopes,
+  docs:documents(f), reviewedFlowIds:f.graph.flows.map(flow=>flow.id), ...overrides
+ });
+}
+
+test('full review does not authorize claiming an unrelated Markdown file',async t=>{
+ const f=fixture(t);await create(f);
+ const name='flows/private.md';
+ put(path.join(f.bundle,name),'Manual note');
+ const before=await fingerprintBundle(f.bundle);
+ const docs=documents(f);
+ docs[name]=docs['flows/one.md'];
+ docs['flows/one.md']=null;
+ docs['index.md']=docs['index.md'].replace('flows/one.md',name);
+ for(const entity of [f.graph.flows[0],f.graph.entryPoints[0]])entity.docs[0].path=name;
+ await assert.rejects(()=>recover(f,{docs}),/cannot overwrite an unowned document/);
+ delete docs[name];
+ await assert.rejects(()=>recover(f,{docs}),/cannot overwrite an unowned document/);
+ assert.equal(await fingerprintBundle(f.bundle),before);
+});
