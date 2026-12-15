@@ -269,7 +269,14 @@ export async function prepareLifecycle({bundleRoot,evidenceRoot,operation='updat
     if(exists) cpSync(bundle,staged,{recursive:true});
     const layout = currentLayout || {graphRelative:'diagrams/architecture.json',docsRelative:''};
     const docsRoot = path.join(staged,layout.docsRelative), oldDocs = {}, newDocs = {};
-    if(before) for(const p of sorted(['index.md',...entities(before).flatMap(e=>(e.docs||[]).map(d=>d.path))])) oldDocs[p]=bytesAt(path.join(bundle,layout.docsRelative),p).toString('utf8');
+    if(before) for(const p of sorted(['index.md',...entities(before).flatMap(e=>(e.docs||[]).map(d=>d.path))])) {
+      try {
+        oldDocs[p]=bytesAt(path.join(bundle,layout.docsRelative),p).toString('utf8');
+      } catch(error) {
+        if(operation!=='full' || error.code!=='ENOENT') throw error;
+        if(typeof candidateDocuments[p]!=='string') fail(`supply replacement Markdown for missing document: ${p}`);
+      }
+    }
     else if(baseline?.snapshotVersion===snapshotVersion && baseline.artifacts) for(const name of Object.keys(baseline.artifacts)) {
       const p=path.relative(layout.docsRelative||'.',relative(name));
       if(p.endsWith('.md') && !p.startsWith('..') && existsSync(path.join(docsRoot,p))) oldDocs[p]=bytesAt(path.join(bundle,layout.docsRelative),p).toString('utf8');
