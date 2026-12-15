@@ -27258,8 +27258,14 @@ async function prepareLifecycle({ bundleRoot, evidenceRoot, operation = "update"
   }
   const updates = amendments(bundle, evidenceUpdates);
   if (exists && baseline?.snapshotVersion === snapshotVersion) {
-    const current = inventory(evidence, bundle, baseline.scopes);
-    for (const p of Object.keys(baseline.files)) if (baseline.scopes.some((s) => s.kind === "natural-language" && covers(s, p)) && current[p] !== baseline.files[p]) fail7(`confirmed evidence changed: ${p}`);
+    const previousScopes = Array.isArray(baseline.scopes) ? baseline.scopes : [];
+    const promptScopes = [...previousScopes, ...nextScopes].filter((s) => s?.kind === "natural-language" && typeof s.path === "string");
+    for (const [name, digest2] of Object.entries(baseline.files ?? {})) {
+      if (typeof digest2 !== "string" || !/^[a-f0-9]{64}$/.test(digest2)) continue;
+      const captured = containsPath(path14.join(bundle, "evidence"), path14.join(evidence, relative2(name)));
+      if (!captured && !promptScopes.some((scope) => covers(scope, name))) continue;
+      if (!existsSync(path14.join(evidence, name)) || hash4(bytesAt(evidence, name)) !== digest2) fail7(`confirmed evidence changed: ${name}`);
+    }
   }
   let common = path14.dirname(bundle);
   while (!containsPath(common, evidence)) common = path14.dirname(common);
