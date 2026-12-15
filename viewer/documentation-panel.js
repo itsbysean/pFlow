@@ -6,10 +6,12 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   const sources = () => sample?.architecture.sources || [];
   const documents = () => globalThis.pFlowDocuments?.[sample?.key] || {};
   const location = source => globalThis.pFlow.sourceLocation(source);
-  let alignedScrollTop;
+  let alignedScrollTop, pendingReveal = false;
   function reveal() {
     if (!currentTarget?.isConnected || byId('view-documentation').hidden) return;
-    const article = byId('document-article');
+    // A new selection can arrive while the panel has no layout box.
+    pendingReveal = !article.clientWidth;
+    if (pendingReveal) return;
     article.scrollTop += currentTarget.getBoundingClientRect().top - article.getBoundingClientRect().top - 10;
     alignedScrollTop = article.scrollTop;
     // Disclosures can scroll the outer panel independently of the narrative.
@@ -277,7 +279,7 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   let previousWidth;
   new ResizeObserver(([entry]) => {
     const width = entry.contentRect.width;
-    if (width && width !== previousWidth && (previousWidth === 0 || article.scrollTop === alignedScrollTop)) {
+    if (width && width !== previousWidth && (pendingReveal || article.scrollTop === alignedScrollTop)) {
       reveal();
     }
     previousWidth = width;

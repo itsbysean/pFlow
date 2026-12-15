@@ -24,6 +24,7 @@ globalThis.pFlow = globalThis.pFlow || {};
       const id = link.getAttribute('data-source-id');
       if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
       link.textContent = `[${numbers.get(id)}]`;
+      link.setAttribute('aria-label', `${link.textContent} Inspect evidence ${link.title}`);
     };
     const definitions = [];
     for (const link of links) {
@@ -44,7 +45,7 @@ globalThis.pFlow = globalThis.pFlow || {};
     function citation(id) {
       const source = sourceMap.get(id);
       if (!source) { const missing = document.createElement('span'); missing.textContent = `[${id}: reference unavailable]`; return missing; }
-      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); item.setAttribute('aria-label', `Inspect evidence ${item.title}`); return item;
+      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); return item;
     }
     function inline(container, text) {
       const pattern = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\[(src_[A-Za-z0-9_-]+)\]|\*\*([^*]+)\*\*|(?<![\p{L}\p{N}_])__([^_]+)__(?![\p{L}\p{N}_])|\*([^*]+)\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu;

@@ -75,6 +75,11 @@ for(const theme of ['light','dark']) test(`${theme}: selection retains each node
     const [r,g,b]=value.match(/[\d.]+/g).slice(0,3).map(Number);
     assert.equal(r,g);assert.equal(g,b);return r;
    };
+   if(selector==='.diagram-node.node-terminal'){
+    const canvas=await page.locator('#diagram-container').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.ok(contrast(before.stroke,canvas)>=3);
+    assert.ok(contrast(before.stroke,before.fill)>=3);
+   }
    assert.ok(gray(before.fill)<gray(after.fill));
    assert.ok(gray(ink)<gray(after.fill));
    assert.ok(contrast(ink,after.fill)>=4.5);
@@ -126,4 +131,24 @@ for (const narrow of [true,false]) test('explanation precedes controls after reo
  await divider.press(narrow?'Home':'End');
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await article.evaluate(el=>el.scrollTop),0);
+});
+
+test('manual reading position survives a collapsed panel with both disclosures open',async t=>{
+ const f=fixture(t,'code'),page=await open(t,f,{width:1280,height:600});
+ await page.locator('#resize-right').press('Home');
+ await select(page,f.graph.flows[0].nodes.find(n=>n.expandFlowId).id).click();
+ await page.locator('#document-contents > summary').click();
+ await page.locator('.document-facts > summary').click();
+ const article=page.locator('#document-article');
+ for(const height of [600,720]){
+  await page.setViewportSize({width:1280,height});
+  assert.ok(await article.evaluate(el=>el.clientHeight)>=220);
+ }
+ const readingPosition=await article.evaluate(el=>{el.scrollTop=150;return el.scrollTop;});
+ assert.ok(readingPosition>0);
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>document.querySelector('#document-article').clientWidth===0);
+ await page.locator('#toggle-right').click();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await article.evaluate(el=>el.scrollTop),readingPosition);
 });

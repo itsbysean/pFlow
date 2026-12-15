@@ -201,6 +201,7 @@ test('citation numbers follow inline use and retain distinct ranges in the same 
   const links = [...doc.querySelectorAll('.source-link')];
   assert.deepEqual(links.map(link=>link.textContent),['[2]','[1]','[2]','[1]','[1]']);
   assert.deepEqual(links.map(link=>link.dataset.sourceId),['src_a','src_b','src_a','src_b','src_b']);
+  for (const link of links) assert.equal(link.getAttribute('aria-label'), `${link.textContent} Inspect evidence ${link.title}`);
   assert.match(links[1].getAttribute('aria-label'),/steps.md:2/);
   assert.equal(renderNotes('확인 [src_a]').querySelector('button').textContent,'[1]');
 });
