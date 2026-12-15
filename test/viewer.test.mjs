@@ -206,8 +206,18 @@ test('SVG categories and directed edges remain intact during conditional-node se
   assert.equal(await page.locator('.diagram-node').count(), 6);
   assert.equal(await page.locator('.diagram-edge').count(), 5);
   assert.equal(await page.locator('.node-condition polygon.diagram-node-shape').count(), 1);
-  const fills = await page.locator('.diagram-node-shape').evaluateAll(items => items.map(item => getComputedStyle(item).fill));
-  assert.equal(new Set(fills).size, 4);
+  const nodes = await page.locator('.diagram-node').evaluateAll(items => items.map(item => ({
+    category: item.dataset.category,
+    fill: getComputedStyle(item.querySelector('.diagram-node-shape')).fill,
+  })));
+  const categories = ['condition', 'failure', 'library', 'system', 'terminal'];
+  const fills = new Map();
+  for (const { category, fill } of nodes) {
+    if (fills.has(category)) assert.equal(fill, fills.get(category), category);
+    fills.set(category, fill);
+  }
+  assert.deepEqual([...fills.keys()].sort(), categories);
+  assert.equal(new Set(fills.values()).size, categories.length);
   assert.equal(await page.locator('.node-system path.diagram-node-shape').count(), 1);
   assert.equal(await page.locator('.node-terminal rect.diagram-node-shape').count(), 2);
   assert.match((await page.locator('.node-library').getAttribute('aria-label')), /input_rules/);

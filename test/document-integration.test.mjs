@@ -82,7 +82,21 @@ test('manual document scrolling and selection preserve scroll while evidence cli
 test('collapse/restore, resize and themes retain the process, canonical selection and usable locate controls',async t=>{
  const f=fixture(t),page=await open(t,f);await node(page,'node_p05').click();const title=await page.locator('#workspace-title').textContent();await page.getByRole('button',{name:'Collapse process documentation'}).click();await page.getByRole('button',{name:'Restore process documentation'}).click();assert.equal(await activeNode(page),'node_p05');
  await page.getByRole('separator',{name:'Resize process documentation'}).focus();await page.keyboard.press('Home');await locationButton(page,'node_p02').click();await centered(page,'node_p02');assert.equal(await page.locator('#workspace-title').textContent(),title);
- await node(page,'node_p05').click();const light=await section(page,'node_p05').evaluate(el=>getComputedStyle(el).outlineColor);await page.getByRole('button',{name:'Use dark theme'}).click();const dark=await section(page,'node_p05').evaluate(el=>getComputedStyle(el).outlineColor);assert.notEqual(light,dark);assert.notEqual(await section(page,'node_p05').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+ await node(page,'node_p05').click();
+ const headingMarker=async()=>{
+  const marker=await section(page,'node_p05').evaluate(el=>{
+   const style=getComputedStyle(el.firstElementChild);
+   return {selected:el.classList.contains('doc-target'),color:style.borderInlineStartColor,
+    width:parseFloat(style.borderInlineStartWidth),style:style.borderInlineStartStyle};
+  });
+  assert.ok(marker.selected);
+  assert.ok(marker.width>0);
+  assert.equal(marker.style,'solid');
+  return marker.color;
+ };
+ const light=await headingMarker();
+ await page.getByRole('button',{name:'Use dark theme'}).click();
+ assert.notEqual(await headingMarker(),light);
   await page.setViewportSize({width:420,height:1000});await page.getByRole('button',{name:'Docs',exact:true}).click();const toggle=await page.locator('#toggle-right').boundingBox();assert.ok(toggle.x>=0&&toggle.x+toggle.width<=420);
   await page.getByRole('button',{name:'Collapse process documentation'}).click();await page.getByRole('button',{name:'Restore process documentation'}).click();assert.equal(await activeNode(page),'node_p05');
 });
