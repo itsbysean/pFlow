@@ -209,3 +209,21 @@ test('full review does not authorize claiming an unrelated Markdown file',async 
  await assert.rejects(()=>recover(f,{docs}),/cannot overwrite an unowned document/);
  assert.equal(await fingerprintBundle(f.bundle),before);
 });
+
+test('prompt creation stages exact statements before writing the destination',async t=>{
+ const f=fixture(t,{prompt:true});
+ const request='  신청을 검토합니다.\r\n승인합니다.  ';
+ delete f.evidenceUpdates['evidence/one.md'];
+ f.evidenceUpdates['evidence/request.md']=request;
+ f.graph.sources[0].path='architecture/evidence/request.md';
+ const stage=await prepareLifecycle({
+  bundleRoot:f.bundle,evidenceRoot:f.evidence,operation:'create',documentationId:'doc_prompt',
+  candidateGraph:f.graph,candidateDocuments:documents(f),scopes:f.scopes,
+  evidenceUpdates:f.evidenceUpdates,coverage:coverage(f.graph),reviewedFlowIds:f.graph.flows.map(x=>x.id)
+ });
+ t.after(()=>stage.dispose());
+ assert.equal(existsSync(f.bundle),false);
+ assert.equal(readFileSync(path.join(stage.stagedRoot,'evidence/request.md'),'utf8'),request);
+ await stage.apply();
+ assert.equal(readFileSync(path.join(f.bundle,'evidence/request.md'),'utf8'),request);
+});
