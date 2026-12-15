@@ -472,6 +472,9 @@ h3 { font-size: 12px; font-weight: 650; }
 .document-facts h3 { font-size: 10px; margin-bottom: 8px; }
 .source-view, .summary-view { display: block; padding: var(--space-4) var(--space-5); }
 .source-view h2, .summary-view h2 { margin-bottom: var(--space-2); }
+.source-view label { display: block; margin-bottom: var(--space-3); font-size: 12px; color: var(--muted); }
+#source-picker { display: block; padding: 8px; border-radius: 8px; font-size: 12px; text-overflow: ellipsis; }
+#source-picker:focus-visible { outline-offset: 2px; }
 .source-location { color: var(--muted); font: 10px var(--mono); overflow-wrap: anywhere; }
 pre { margin: var(--space-3) 0; border: 1px solid var(--line); border-radius: 5px; padding: var(--space-3); background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.7 var(--mono); }
 .summary-view > p { max-width: 720px; margin-bottom: var(--space-3); }
