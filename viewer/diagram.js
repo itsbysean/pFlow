@@ -130,7 +130,11 @@ globalThis.pFlow = globalThis.pFlow || {};
           const marker = element('marker', { id: `${prefix}-arrow-${kind}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto', markerUnits: 'userSpaceOnUse' });
           marker.append(element('path', { d: 'M 0 0 L 10 5 L 0 10 Z', class: `diagram-arrow arrow-${kind}` })); defs.append(marker);
         }
-        scene = element('g', { class: 'diagram-scene' }); svg.append(defs, scene);
+        scene = element('g', { class: 'diagram-scene' });
+        svg.append(defs);
+        const grain = document.querySelector('.paper-fibre .paper-grain');
+        if (grain) svg.append(grain.cloneNode(false));
+        svg.append(scene);
         const textLimits = [];
         // Draw paths first, then label plates, then nodes; arrow tips terminate at real shape borders.
         const paths = element('g'), labels = element('g'); scene.append(paths, labels);
@@ -168,7 +172,7 @@ globalThis.pFlow = globalThis.pFlow || {};
           let shape;
           if (node.kind === 'decision') shape = element('polygon', { points: `${width / 2},0 ${width},${height / 2} ${width / 2},${height} 0,${height / 2}` });
           else if (item.category === 'system') shape = element('path', { d: `M 14 0 H ${width} V ${height - 14} L ${width - 14} ${height} H 0 V 14 Z` });
-          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 14 : 6 });
+          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 16 : 12 });
           shape.setAttribute('class', 'diagram-node-shape');
           const focus = shape.cloneNode(false); focus.setAttribute('class', 'diagram-node-focus'); focus.setAttribute('aria-hidden', 'true');
           // Offset a matching sheet without changing hit targets or route geometry.

@@ -69,6 +69,16 @@ for(const theme of ['light','dark']) test(`${theme}: selection retains each node
   const node=page.locator(selector).first(),target=node.locator('.diagram-node-select');await page.mouse.move(20,15);
   const snapshot=()=>node.evaluate(el=>{const shape=el.querySelector('.diagram-node-shape'),style=getComputedStyle(shape),box=shape.getBBox();return {tag:shape.tagName,geometry:[box.x,box.y,box.width,box.height],points:shape.getAttribute('points'),path:shape.getAttribute('d'),radius:shape.getAttribute('rx'),stroke:style.stroke,fill:style.fill,filter:style.filter,transform:el.getAttribute('transform')};});
   const before=await snapshot(),view=await page.locator('.diagram-scene').getAttribute('transform');await target.click();await page.mouse.move(20,15);const after=await snapshot();
+  if(theme==='dark'){
+   const ink=await node.locator('.diagram-node-name').first().evaluate(el=>getComputedStyle(el).fill);
+   const gray=value=>{
+    const [r,g,b]=value.match(/[\d.]+/g).slice(0,3).map(Number);
+    assert.equal(r,g);assert.equal(g,b);return r;
+   };
+   assert.ok(gray(before.fill)<gray(after.fill));
+   assert.ok(gray(ink)<gray(after.fill));
+   assert.ok(contrast(ink,after.fill)>=4.5);
+  }
   assert.notEqual(after.fill,before.fill);assert.notEqual(after.filter,'none');assert.equal(before.filter,'none');
   for(const key of ['tag','geometry','points','path','radius','stroke','transform'])assert.deepEqual(after[key],before[key],key);
   assert.equal(await page.locator('.diagram-node.is-selected').count(),1);assert.equal(await target.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.diagram-selection-ring').count(),0);
