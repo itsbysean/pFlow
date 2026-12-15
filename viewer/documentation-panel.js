@@ -252,7 +252,11 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     populateDocuments();
     if (!sameProcess || refresh) renderDocument(references[0]);
     if (locate && currentView) locateSelection();
-    if (selected && byId('document-status').textContent) byId('document-context').textContent = byId('document-status').textContent + ' ' + flow.label;
+    if (selected && byId('document-status').textContent) {
+      const context = byId('document-context');
+      context.textContent = `Showing ${flow.label} · ${byId('document-status').textContent}`;
+      context.title = context.textContent;
+    }
     const previousSource = byId('source-picker').value;
     const evidence = selected ? globalThis.pFlow.evidenceIds(entity) : flow ? [...(flow.nodes || []), ...(flow.edges || [])].flatMap(globalThis.pFlow.evidenceIds) : [];
     sourceIds = [...new Set(evidence)]; populateSources(sourceIds.includes(previousSource) ? previousSource : undefined);

@@ -142,6 +142,19 @@
       </div>
     </section>
   </main>
+  <!-- One small, seeded fibre tile for every sheet, including offline builds. -->
+  <svg aria-hidden="true" class="paper-fibre" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="pulp" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency=".54 .85" numOctaves="3" seed="17" stitchTiles="stitch"/>
+        <feColorMatrix type="saturate" values="0"/>
+      </filter>
+      <pattern id="stock" width="160" height="160" patternUnits="userSpaceOnUse">
+        <rect width="160" height="160" filter="url(#pulp)"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#stock)"/>
+  </svg>
   <noscript><p class="noscript-note">Enable JavaScript to load the local sample preview. The layout and its reserved regions remain available.</p></noscript>
 </body>
 </html>

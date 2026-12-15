@@ -62,7 +62,7 @@ test('keyboard focus remains visible in both themes and short workspace controls
  await page.setViewportSize({width:800,height:300});await page.locator('#zoom-fit').focus();await page.keyboard.press('Enter');const fit=await page.locator('#zoom-fit').boundingBox();assert.ok(fit.y>=0&&fit.y+fit.height<=300);await page.locator('.diagram-svg').focus();await page.keyboard.press('ArrowDown');assert.ok((await page.locator('#diagram-container').boundingBox()).height>=80);
 });
 
-for(const theme of ['light','dark']) test(`${theme}: selection retains each node shape and category while adding fill and soft glow`,async t=>{
+for(const theme of ['light','dark']) test(`${theme}: selection retains each node shape and category while adding fill and a paper shadow`,async t=>{
  const f=fixture(t,'code'),page=await open(t,f);if(theme==='dark')await page.getByRole('button',{name:'Use dark theme'}).click();
  const verify=async selector=>{
   if(await page.locator('#clear-selection').isVisible())await page.locator('#clear-selection').click();
