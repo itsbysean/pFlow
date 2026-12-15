@@ -74,3 +74,15 @@ test('failed output commit cleans temporary state and leaves the prior directory
   assert.throws(() => writeStandaloneHTML(prepared), BuildError);
   assert.equal(existsSync(f.output), false);
 });
+
+test('paper texture references only local SVG definitions in standalone HTML',t=>{
+  const doc=parseHTML(generateHTML(fixture(t).prepare())).document;
+  const paper=doc.querySelector('svg.paper-fibre[aria-hidden="true"]');
+  assert.ok(paper);
+  for(const node of paper.querySelectorAll('[filter],[fill]')) {
+    const ref=node.getAttribute('filter') || node.getAttribute('fill');
+    assert.match(ref,/^url\(#[a-z]+\)$/);
+    assert.ok(paper.querySelector(ref.slice(4,-1)));
+  }
+  assert.doesNotMatch(doc.querySelector('style').textContent,/@font-face|@import|url\(/i);
+});

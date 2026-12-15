@@ -130,7 +130,11 @@ globalThis.pFlow = globalThis.pFlow || {};
           const marker = element('marker', { id: `${prefix}-arrow-${kind}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto', markerUnits: 'userSpaceOnUse' });
           marker.append(element('path', { d: 'M 0 0 L 10 5 L 0 10 Z', class: `diagram-arrow arrow-${kind}` })); defs.append(marker);
         }
-        scene = element('g', { class: 'diagram-scene' }); svg.append(defs, scene);
+        scene = element('g', { class: 'diagram-scene' });
+        svg.append(defs);
+        const grain = document.querySelector('.paper-fibre .paper-grain');
+        if (grain) svg.append(grain.cloneNode(false));
+        svg.append(scene);
         const textLimits = [];
         // Draw paths first, then label plates, then nodes; arrow tips terminate at real shape borders.
         const paths = element('g'), labels = element('g'); scene.append(paths, labels);
@@ -168,10 +172,20 @@ globalThis.pFlow = globalThis.pFlow || {};
           let shape;
           if (node.kind === 'decision') shape = element('polygon', { points: `${width / 2},0 ${width},${height / 2} ${width / 2},${height} 0,${height / 2}` });
           else if (item.category === 'system') shape = element('path', { d: `M 14 0 H ${width} V ${height - 14} L ${width - 14} ${height} H 0 V 14 Z` });
-          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 14 : 6 });
+          else shape = element('rect', { width, height, rx: node.kind === 'terminal' ? height / 2 : item.category === 'library' ? 16 : 12 });
           shape.setAttribute('class', 'diagram-node-shape');
           const focus = shape.cloneNode(false); focus.setAttribute('class', 'diagram-node-focus'); focus.setAttribute('aria-hidden', 'true');
-          select.append(focus, shape);
+          // Offset a matching sheet without changing hit targets or route geometry.
+          const backing = shape.cloneNode(false);
+          backing.setAttribute('class', 'card-backing');
+          backing.setAttribute('aria-hidden', 'true');
+          backing.setAttribute('transform', 'translate(1 2)');
+          select.append(backing, shape, focus);
+          if (item.category === 'internal' && !item.remoteFlow) {
+            const fold = element('g', { class: 'card-fold', transform: `translate(${width - 17} ${height - 17})`, 'aria-hidden': true });
+            fold.append(element('path', { d:'M0 16 V0 L16 16 Z' }), element('path', { d:'M0 0 H16 L0 16 Z' }));
+            select.append(fold);
+          }
           const decision = node.kind === 'decision';
           const lines = globalThis.pFlow.wrapLabel(node.label, decision ? 14 : 27, 2);
           const label = element('text', { class: 'diagram-node-name', x: decision ? width / 2 : 14, y: decision ? 26 : lines.length === 1 ? 26 : 21, 'text-anchor': decision ? 'middle' : 'start' });

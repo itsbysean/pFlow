@@ -28,11 +28,11 @@
   <a class="skip-link" href="#workspace">Skip to process workspace</a>
   <header class="app-header">
     <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="m12 9 4-6 4 6M4 26l7-12 7 12H4Zm10 0 7-12 7 12H14Z"/></svg>
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 8 16 1l14 7-14 7Z"/><path d="M2 16 16 9l14 7-14 7Z"/><path d="M2 24 16 17l14 7-14 7Z"/></svg>
       <span>pFlow</span>
     </div>
     <div class="search-control" id="search-control" role="search" aria-label="Architecture documentation search">
-      <span aria-hidden="true">⌕</span>
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg>
       <label class="sr-only" for="global-search">Search documentation</label>
       <input id="global-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" placeholder="Search documentation…" autocomplete="off" spellcheck="false">
       <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
@@ -91,7 +91,7 @@
         <li><span class="legend-dot system"></span>External system</li>
         <li><span class="legend-dot condition"></span>Condition</li>
         <li title="An exceptional transfer, when recorded in the process"><span class="legend-dot failure"></span>Exception path</li>
-        <li title="A documented exit from this flow; read its label for the outcome"><span class="legend-dot system"></span>Outcome</li>
+        <li title="A documented exit from this flow; read its label for the outcome"><span class="legend-dot terminal"></span>Outcome</li>
         <li title="Dashed border: this step or boundary is unresolved. Read its evidence and documentation for limits."><span class="legend-dot unresolved"></span>Unresolved (dashed border)</li>
       </ul>
     </section>
@@ -109,11 +109,10 @@
         <details id="document-contents"><summary>Contents</summary><nav id="document-outline" class="document-outline" aria-label="Document sections"></nav></details>
         <article class="document-article" id="document-article">
           <label class="sr-only" for="document-picker">Documentation reference</label><select id="document-picker"></select>
-          <p id="document-reference" class="document-reference"></p>
           <p id="document-status" class="document-status" role="status"></p>
           <div id="document-body"></div>
         </article>
-        <details class="document-facts"><summary>Document context</summary><dl id="artifact-facts" class="metadata-grid"></dl></details>
+        <details class="document-facts"><summary>Document context</summary><p id="document-reference" class="document-reference"></p><dl id="artifact-facts" class="metadata-grid"></dl></details>
       </div>
       <details id="evidence-disclosure" class="explanation-disclosure"><summary id="tab-source">Evidence references</summary><div id="view-source" class="source-view">
         <h2>Evidence references</h2><label for="source-picker">Recorded evidence</label><select id="source-picker"></select>
@@ -143,6 +142,19 @@
       </div>
     </section>
   </main>
+  <!-- One small, seeded fibre tile for every sheet, including offline builds. -->
+  <svg aria-hidden="true" width="0" height="0" class="paper-fibre" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="pulp" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency=".54 .85" numOctaves="3" seed="17" stitchTiles="stitch"/>
+        <feColorMatrix type="saturate" values="0"/>
+      </filter>
+      <pattern id="stock" width="160" height="160" patternUnits="userSpaceOnUse">
+        <rect width="160" height="160" filter="url(#pulp)"/>
+      </pattern>
+    </defs>
+    <rect class="paper-grain" width="100%" height="100%" fill="url(#stock)" aria-hidden="true"/>
+  </svg>
   <noscript><p class="noscript-note">Enable JavaScript to load the local sample preview. The layout and its reserved regions remain available.</p></noscript>
 </body>
 </html>

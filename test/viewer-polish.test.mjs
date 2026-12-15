@@ -62,13 +62,28 @@ test('keyboard focus remains visible in both themes and short workspace controls
  await page.setViewportSize({width:800,height:300});await page.locator('#zoom-fit').focus();await page.keyboard.press('Enter');const fit=await page.locator('#zoom-fit').boundingBox();assert.ok(fit.y>=0&&fit.y+fit.height<=300);await page.locator('.diagram-svg').focus();await page.keyboard.press('ArrowDown');assert.ok((await page.locator('#diagram-container').boundingBox()).height>=80);
 });
 
-for(const theme of ['light','dark']) test(`${theme}: selection retains each node shape and category while adding fill and soft glow`,async t=>{
+for(const theme of ['light','dark']) test(`${theme}: selection retains each node shape and category while adding fill and a paper shadow`,async t=>{
  const f=fixture(t,'code'),page=await open(t,f);if(theme==='dark')await page.getByRole('button',{name:'Use dark theme'}).click();
  const verify=async selector=>{
   if(await page.locator('#clear-selection').isVisible())await page.locator('#clear-selection').click();
   const node=page.locator(selector).first(),target=node.locator('.diagram-node-select');await page.mouse.move(20,15);
   const snapshot=()=>node.evaluate(el=>{const shape=el.querySelector('.diagram-node-shape'),style=getComputedStyle(shape),box=shape.getBBox();return {tag:shape.tagName,geometry:[box.x,box.y,box.width,box.height],points:shape.getAttribute('points'),path:shape.getAttribute('d'),radius:shape.getAttribute('rx'),stroke:style.stroke,fill:style.fill,filter:style.filter,transform:el.getAttribute('transform')};});
   const before=await snapshot(),view=await page.locator('.diagram-scene').getAttribute('transform');await target.click();await page.mouse.move(20,15);const after=await snapshot();
+  if(theme==='dark'){
+   const ink=await node.locator('.diagram-node-name').first().evaluate(el=>getComputedStyle(el).fill);
+   const gray=value=>{
+    const [r,g,b]=value.match(/[\d.]+/g).slice(0,3).map(Number);
+    assert.equal(r,g);assert.equal(g,b);return r;
+   };
+   if(selector==='.diagram-node.node-terminal'){
+    const canvas=await page.locator('#diagram-container').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.ok(contrast(before.stroke,canvas)>=3);
+    assert.ok(contrast(before.stroke,before.fill)>=3);
+   }
+   assert.ok(gray(before.fill)<gray(after.fill));
+   assert.ok(gray(ink)<gray(after.fill));
+   assert.ok(contrast(ink,after.fill)>=4.5);
+  }
   assert.notEqual(after.fill,before.fill);assert.notEqual(after.filter,'none');assert.equal(before.filter,'none');
   for(const key of ['tag','geometry','points','path','radius','stroke','transform'])assert.deepEqual(after[key],before[key],key);
   assert.equal(await page.locator('.diagram-node.is-selected').count(),1);assert.equal(await target.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.diagram-selection-ring').count(),0);
@@ -87,4 +102,53 @@ test('keyboard focus follows the diamond and remains distinct from persistent se
  await page.keyboard.press('Space');assert.equal(await target.getAttribute('aria-pressed'),'true');assert.equal((await focus()).visible,true);
  const id=await node.getAttribute('data-node-id');assert.equal(await page.locator('.doc-target').getAttribute('id'),id);
  await page.locator('#zoom-fit').focus();assert.equal((await focus()).visible,false);assert.equal(await target.getAttribute('aria-pressed'),'true');assert.notEqual(await node.locator('.diagram-node-shape').evaluate(el=>getComputedStyle(el).filter),'none');
+});
+
+for (const narrow of [true,false]) test('explanation precedes controls after reopening the reader '+(narrow?'narrow':'wide'),async t=>{
+ const f=fixture(t,'code'),page=await open(t,f);
+ const node=f.graph.flows[0].nodes.find(n=>n.expandFlowId);
+ if(narrow)await page.locator('#resize-right').press('Home');
+ await select(page,node.id).click();
+ const article=page.locator('#document-article');
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>document.querySelector('#document-article').clientWidth===0);
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>{
+  const box=document.querySelector('#document-article').getBoundingClientRect();
+  const section=document.querySelector('.doc-target');
+  const heading=section.firstElementChild.getBoundingClientRect();
+  const paragraph=section.querySelector(':scope > p').getBoundingClientRect();
+  return heading.top>=box.top && paragraph.top+24<=box.bottom;
+ });
+ assert.equal(await page.locator('.doc-target > .section-actions').evaluate(el=>el.previousElementSibling.tagName),'P');
+ const divider=page.locator('#resize-right');
+ await divider.press(narrow?'End':'Home');
+ await page.waitForFunction(()=>{
+  const top=document.querySelector('.doc-target').getBoundingClientRect().top;
+  return Math.abs(top-document.querySelector('#document-article').getBoundingClientRect().top-10)<2;
+ });
+ await article.evaluate(el=>{el.scrollTop=0;});
+ await divider.press(narrow?'Home':'End');
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await article.evaluate(el=>el.scrollTop),0);
+});
+
+test('manual reading position survives a collapsed panel with both disclosures open',async t=>{
+ const f=fixture(t,'code'),page=await open(t,f,{width:1280,height:600});
+ await page.locator('#resize-right').press('Home');
+ await select(page,f.graph.flows[0].nodes.find(n=>n.expandFlowId).id).click();
+ await page.locator('#document-contents > summary').click();
+ await page.locator('.document-facts > summary').click();
+ const article=page.locator('#document-article');
+ for(const height of [600,720]){
+  await page.setViewportSize({width:1280,height});
+  assert.ok(await article.evaluate(el=>el.clientHeight)>=220);
+ }
+ const readingPosition=await article.evaluate(el=>{el.scrollTop=150;return el.scrollTop;});
+ assert.ok(readingPosition>0);
+ await page.locator('#toggle-right').click();
+ await page.waitForFunction(()=>document.querySelector('#document-article').clientWidth===0);
+ await page.locator('#toggle-right').click();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await article.evaluate(el=>el.scrollTop),readingPosition);
 });

@@ -16,6 +16,24 @@ globalThis.pFlow = globalThis.pFlow || {};
     if (!normalized.endsWith('.md')) throw new Error('Documentation must reference a Markdown file.');
     return { path: normalized, ...(parts.length === 2 ? { anchor: parts[1] } : {}) };
   }
+  // Definitions may precede prose. Assign numbers by first inline use in this document.
+  function numberCitations(root) {
+    const numbers = new Map();
+    const links = [...root.querySelectorAll('button[data-source-id]')];
+    const assign = link => {
+      const id = link.getAttribute('data-source-id');
+      if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+      link.textContent = `[${numbers.get(id)}]`;
+      link.setAttribute('aria-label', `${link.textContent} Inspect evidence ${link.title}`);
+    };
+    const definitions = [];
+    for (const link of links) {
+      if (link.closest('.markdown-source-reference')) definitions.push(link);
+      else assign(link);
+    }
+    definitions.forEach(assign);
+    return numbers;
+  }
   function renderContractMarkdown(markdown, { path, sources, onDocument = () => {}, onSource = () => {}, document = globalThis.document }) {
     const root = document.createElement('div'); root.className = 'markdown-body';
     const sections = new Map(), headings = [], stack = [], definitions = new Set();
@@ -27,7 +45,7 @@ globalThis.pFlow = globalThis.pFlow || {};
     function citation(id) {
       const source = sourceMap.get(id);
       if (!source) { const missing = document.createElement('span'); missing.textContent = `[${id}: reference unavailable]`; return missing; }
-      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); item.setAttribute('aria-label', `Inspect evidence ${item.title}`); return item;
+      const item = button(id, () => onSource(id), 'markdown-link source-link'); item.setAttribute('data-source-id', id); item.title = globalThis.pFlow.sourceLocation(source); return item;
     }
     function inline(container, text) {
       const pattern = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\[(src_[A-Za-z0-9_-]+)\]|\*\*([^*]+)\*\*|(?<![\p{L}\p{N}_])__([^_]+)__(?![\p{L}\p{N}_])|\*([^*]+)\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu;
@@ -98,7 +116,7 @@ globalThis.pFlow = globalThis.pFlow || {};
       list = undefined; paragraph.push(trim);
     }
     flush(); if (pending) throw new Error('Section anchor has no heading.'); if (fence) throw new Error('Unclosed fenced Markdown block.');
-    return { root, sections, headings };
+    return { root, sections, headings, citations: numberCitations(root) };
   }
   function hydrateContractMarkdown(html, { sources, onDocument, onSource }) {
     const tags = new Set(['DIV', 'SECTION', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'UL', 'OL', 'LI', 'PRE', 'CODE', 'STRONG', 'EM', 'TABLE', 'TR', 'TH', 'TD', 'BUTTON', 'SPAN']);
@@ -126,7 +144,7 @@ globalThis.pFlow = globalThis.pFlow || {};
       }
     }
     document.adoptNode(root);
-    return { root, sections, headings };
+    return { root, sections, headings, citations: numberCitations(root) };
   }
   Object.assign(globalThis.pFlow, { resolveDocumentTarget, renderContractMarkdown, hydrateContractMarkdown });
 }());

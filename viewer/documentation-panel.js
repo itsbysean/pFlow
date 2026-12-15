@@ -6,10 +6,14 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   const sources = () => sample?.architecture.sources || [];
   const documents = () => globalThis.pFlowDocuments?.[sample?.key] || {};
   const location = source => globalThis.pFlow.sourceLocation(source);
+  let alignedScrollTop, pendingReveal = false;
   function reveal() {
     if (!currentTarget?.isConnected || byId('view-documentation').hidden) return;
-    const article = byId('document-article');
+    // A new selection can arrive while the panel has no layout box.
+    pendingReveal = !article.clientWidth;
+    if (pendingReveal) return;
     article.scrollTop += currentTarget.getBoundingClientRect().top - article.getBoundingClientRect().top - 10;
+    alignedScrollTop = article.scrollTop;
     // Disclosures can scroll the outer panel independently of the narrative.
     // Keep an explicitly located passage visible without closing those disclosures.
     const reader = byId('documentation-content'), bounds = reader.getBoundingClientRect(), target = currentTarget.getBoundingClientRect();
@@ -36,8 +40,12 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('source-unavailable').hidden = Boolean(snippet);
     byId('source-unavailable').textContent = content?.diagnostics?.find(issue => issue.path === source?.id)?.message || (source ? 'Evidence text is not embedded in this artifact. Only the recorded location is available.' : 'No evidence reference is available for this context.');
   }
+  function evidenceLabel(source) {
+    const number = currentView?.rendered.citations.get(source.id);
+    return number ? `[${number}] ${location(source)}` : location(source);
+  }
   function populateSources(selectedId) {
-    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = location(source); return option; }));
+    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = evidenceLabel(source); return option; }));
     byId('source-picker').disabled = !byId('source-picker').options.length;
     if (selectedId) byId('source-picker').value = selectedId;
     renderSource();
@@ -150,7 +158,8 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         const expand = document.createElement('button'); expand.type = 'button'; expand.className = 'section-expand'; expand.dataset.sectionAction = 'expand'; expand.dataset.sectionId = id;
         expand.textContent = 'Open detail'; expand.setAttribute('aria-label', `Open detail for ${association.entity.label}`); actions.append(expand);
       }
-      section.firstElementChild.after(actions);
+      // Keep the heading and its explanation together, before nested steps.
+      section.insertBefore(actions, section.querySelector(':scope > .markdown-section'));
       view.actions.push(actions);
     }
   }
@@ -181,6 +190,10 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         }
       }
       byId('document-contents').hidden = rendered.headings.length < 2;
+      for (const option of byId('source-picker').options) {
+        const source = sources().find(item => item.id === option.value);
+        if (source) option.textContent = evidenceLabel(source);
+      }
       decorateSections();
       clearSearchHighlights();
       if (target.anchor) markSection(target.anchor, { move: false });
@@ -229,7 +242,7 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   }
   function populateDocuments() {
     byId('document-picker').replaceChildren(...references.map((ref, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = ref.path + (ref.anchor ? `#${ref.anchor}` : ''); return option; }));
-    byId('document-picker').disabled = references.length === 0;
+    byId('document-picker').hidden = references.length < 2;
   }
   function setContext(nextSample, nextFlow, nextSelection, refresh = false, locate = true) {
     sample = nextSample; flow = nextFlow; selected = nextSelection;
@@ -243,7 +256,11 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     populateDocuments();
     if (!sameProcess || refresh) renderDocument(references[0]);
     if (locate && currentView) locateSelection();
-    if (selected && byId('document-status').textContent) byId('document-context').textContent = byId('document-status').textContent;
+    if (selected && byId('document-status').textContent) {
+      const context = byId('document-context');
+      context.textContent = `Showing ${flow.label} · ${byId('document-status').textContent}`;
+      context.title = context.textContent;
+    }
     const previousSource = byId('source-picker').value;
     const evidence = selected ? globalThis.pFlow.evidenceIds(entity) : flow ? [...(flow.nodes || []), ...(flow.edges || [])].flatMap(globalThis.pFlow.evidenceIds) : [];
     sourceIds = [...new Set(evidence)]; populateSources(sourceIds.includes(previousSource) ? previousSource : undefined);
@@ -256,6 +273,17 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('artifact-facts').replaceChildren(...facts.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     if (locate && selected) reveal();
   }
+  // Reflow moves headings when the preceding paragraphs wrap differently.
+  // Only track the selected passage while the reader is still aligned to it.
+  const article = byId('document-article');
+  let previousWidth;
+  new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (width && width !== previousWidth && (pendingReveal || article.scrollTop === alignedScrollTop)) {
+      reveal();
+    }
+    previousWidth = width;
+  }).observe(article);
   byId('source-picker').addEventListener('change', renderSource);
   byId('document-picker').addEventListener('change', () => renderDocument(references[Number(byId('document-picker').value)]));
   return { setContext, openSource, openDocument, reveal, prepareSearch, openSearch };
