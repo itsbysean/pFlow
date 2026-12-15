@@ -13382,7 +13382,7 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 // package.json
 var package_default = {
   name: "pflow-data-contract",
-  version: "1.0.5",
+  version: "1.0.6",
   private: true,
   type: "module",
   scripts: {
