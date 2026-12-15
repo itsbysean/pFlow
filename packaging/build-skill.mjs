@@ -112,7 +112,7 @@ export async function buildSkill({output=buildDistribution}={}){
  mkdirSync(path.dirname(final),{recursive:true});const temporary=mkdtempSync(path.join(path.dirname(final),'.pflow-build-'));
  try{
   mkdirSync(path.join(temporary,'scripts'));
-  const result=await build({absWorkingDir:root,entryPoints:['packaging/cli.mjs'],outfile:'pflow.mjs',bundle:true,platform:'node',format:'esm',target:'node24',packages:'bundle',write:false,metafile:true,legalComments:'inline',charset:'utf8',
+  const result=await build({absWorkingDir:root,entryPoints:['packaging/cli.mjs'],outfile:'pflow.mjs',bundle:true,platform:'node',format:'esm',target:'node24',packages:'bundle',write:false,metafile:true,legalComments:'inline',charset:'ascii',
    define:{__PFLOW_VIEWER_ASSETS__:JSON.stringify(assets)},
    alias:{canvas:path.join(root,'node_modules/linkedom/commonjs/canvas-shim.cjs')},
    // Match the source checkout without optional CSSOM native/ambient add-ons.
@@ -122,7 +122,14 @@ export async function buildSkill({output=buildDistribution}={}){
   const builtins=new Set(builtinModules.flatMap(n=>[n,n.startsWith('node:')?n:'node:'+n]));
   for(const item of Object.values(result.metafile.outputs))for(const imp of item.imports)if(imp.external&&!builtins.has(imp.path))throw new Error(`Unbundled runtime dependency: ${imp.path}`);
   if(result.outputFiles.length!==1)throw new Error('Expected one JavaScript output.');
-  const executable=Buffer.concat([result.outputFiles[0].contents,Buffer.from('\n'+dependencyNotices(result.metafile.inputs))]);
+  // esbuild's ASCII output still emits literal C0 bytes in the XML entity table.
+  // Escape those code units without changing the decoded table or license text.
+  const script=result.outputFiles[0].text.replace(/[\x00-\x08\x0b-\x1f\x7f]/g,
+   char=>'\\x'+char.charCodeAt(0).toString(16).padStart(2,'0'));
+  const executable=Buffer.from(script+'\n'+dependencyNotices(result.metafile.inputs));
+  if(/[\p{Cf}\p{Variation_Selector}\u0080-\u009f\u2028\u2029]/u.test(executable.toString('utf8'))) {
+   throw new Error('Unexpected invisible Unicode in the packaged runtime.');
+  }
   writeFileSync(path.join(temporary,'scripts/pflow.mjs'),executable);chmodSync(path.join(temporary,'scripts/pflow.mjs'),0o755);
   const map=mapping();for(const [source,destination] of map){const to=path.join(temporary,destination);mkdirSync(path.dirname(to),{recursive:true});writeFileSync(to,rewrite(source,destination,map));}
   const files=validateDistribution(temporary);
