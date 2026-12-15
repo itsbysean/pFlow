@@ -1,3 +1,5 @@
+import { gitEnvironment } from '../../pflow-impact/scripts/git-environment.mjs';
+import { checkEvidencePath } from '../../../../validation/evidence-policy.mjs';
 import { constants } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
@@ -32,7 +34,7 @@ export async function mergeDocument({ baseline, current, candidate }) {
     const files = ['current', 'baseline', 'candidate'].map(name => path.join(temporary, name));
     await Promise.all(files.map((file, index) => fs.writeFile(file, [current, baseline, candidate][index], { mode: 0o600 })));
     try {
-      const { stdout } = await run('git', ['merge-file', '--stdout', '--diff3', ...files], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+      const { stdout } = await run('git', ['merge-file', '--stdout', '--diff3', ...files], { cwd: temporary, env: gitEnvironment(), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
       return stdout;
     } catch (cause) {
       throw new Error('Document merge failed or has conflicting manual edits', { cause });
@@ -69,6 +71,7 @@ async function entries(root) {
   const result = [];
   async function visit(relative) {
     const absolute = path.join(root, relative);
+    checkEvidencePath(absolute);
     const stat = await fs.lstat(absolute);
     if (stat.isSymbolicLink()) throw new Error(`Symlinks are not allowed in a bundle: ${absolute}`);
     if (stat.isDirectory()) {

@@ -1,3 +1,4 @@
+import { checkEvidencePath, checkPublication } from './evidence-policy.mjs';
 // Shared M1-03 profile checks, not a general Markdown parser.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,9 @@ export function validateDocumentation(data, { docsRoot, sourceRoot, readSourceTe
   for (const file of [...files].sort()) {
     let text;
     try {
+      checkEvidencePath(file);
       const target = realpathSync(path.resolve(canonicalRoot, file));
+      checkEvidencePath(target);
       const relative = path.relative(canonicalRoot, target);
       if (relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
         fail(file, 'Document escapes bundle root'); continue;
@@ -42,6 +45,8 @@ export function validateDocumentation(data, { docsRoot, sourceRoot, readSourceTe
       text = readFileSync(target, 'utf8');
     } catch { fail(file, 'Missing Markdown document'); continue; }
 
+    try { checkPublication(text); }
+    catch (error) { fail(file, error.message); continue; }
     const document = { definitions: new Map(), labels: new Set(), citations: new Set() };
     documents.set(file, document);
     const lines = text.split(/\r?\n/);

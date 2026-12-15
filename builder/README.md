@@ -79,6 +79,12 @@ Defaults, configurable through the Builder API's `limits` object:
 
 Limits must be positive safe integers; unknown keys fail. The byte budget counts UTF-8 line text plus normalized separators, not JSON metadata. Oversized files are checked before allocation/read; a bounded read also protects against growth past the file limit. Memory and read limits are per referenced file, not a whole-repository snapshot guarantee.
 
+## Sensitive evidence
+
+Use public, reviewed files only. The builder rejects known private paths, including environment files and key stores, before reading evidence. It checks symlink targets too. A credential signal anywhere in a source file suppresses all excerpts from that file and produces a location-only warning. A finding that requires the excerpt needs revalidation. Remove credentials from authored Markdown, graph metadata and prompt evidence before publishing. The publisher rejects detected values instead of changing original statements.
+
+Checks cover common assignments, authorization headers, private key headers, known token formats and URLs with passwords. They can miss custom formats and can flag examples. Review the inputs and generated documents before sharing. No automated check guarantees that a document is free of secrets.
+
 ## Internal processing interface
 
 ```js

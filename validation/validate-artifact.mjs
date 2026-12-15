@@ -1,3 +1,4 @@
+import { privatePath, checkPublication } from './evidence-policy.mjs';
 // Shared structural and semantic checks for the approved M1 contract.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,8 @@ export function validateArtifact(data, { docsRoot, sourceRoot, readSourceText })
     }));
   }
 
+  try { checkPublication(data); }
+  catch (error) { return [{ phase: 'semantic', path: '/', message: error.message }]; }
   const errors = [];
   const fail = (at, message) => errors.push({ phase: 'semantic', path: at, message });
   const entries = new Map();
@@ -53,9 +56,11 @@ export function validateArtifact(data, { docsRoot, sourceRoot, readSourceText })
       fail(at, `Path must remain relative and inside its root: ${relative}`);
       return;
     }
+    if (privatePath(relative)) { fail(at, 'Private evidence path excluded.'); return; }
     try {
       const canonicalRoot = realpathSync(root);
       const target = realpathSync(path.resolve(canonicalRoot, relative));
+      if (privatePath(target)) { fail(at, 'Private evidence path excluded.'); return; }
       const rel = path.relative(canonicalRoot, target);
       if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
         fail(at, `Path escapes its root: ${relative}`);

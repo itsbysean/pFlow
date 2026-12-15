@@ -190,3 +190,13 @@ test('rejects files changed between evidence reads', t => {
     assert.throws(() => f.collect(base), /files changed during collection/);
   } finally { process.env.PATH = oldPath; }
 });
+
+test('Git excludes untracked private evidence and rejects tracked private changes', t => {
+  const f = fixture(t);
+  f.put('readme', 'safe');
+  const base = f.commit();
+  f.put('.pypirc', 'fixture only');
+  assert.deepEqual(f.collect(base).changes, []);
+  f.git('add', '-f', '.pypirc');
+  assert.throws(() => f.collect(base), /Private files changed/);
+});

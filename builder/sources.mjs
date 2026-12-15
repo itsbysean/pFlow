@@ -1,3 +1,4 @@
+import { checkEvidencePath, containsCredential } from '../validation/evidence-policy.mjs';
 import { openSync, closeSync, fstatSync, readSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
@@ -11,7 +12,9 @@ export function sourceLimits(options = {}) {
 function within(root, target) { const rel = path.relative(root, target); return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel); }
 export function resolveSourceFile(root, relative) {
   if (typeof relative !== 'string' || !relative || relative.includes('\\') || relative.includes('\0') || path.posix.isAbsolute(relative) || /^[A-Za-z]:/.test(relative) || relative.split('/').includes('..')) throw new Error('Source path must remain relative and inside its root.');
+  checkEvidencePath(relative);
   const target = realpathSync(path.resolve(root, relative));
+  checkEvidencePath(target);
   if (!within(realpathSync(root), target)) throw new Error('Source path escapes repository root.');
   if (!statSync(target).isFile()) throw new Error('Source must be a regular file.');
   return target;
@@ -20,7 +23,9 @@ export function createSourceProcessor({ repositoryRoot, limits: options }) {
   const limits = sourceLimits(options), cache = new Map(), root = realpathSync(repositoryRoot);
   // Shared validation calls this only after its own canonical containment/file checks.
   function readText(target) {
+    checkEvidencePath(target);
     target = realpathSync(target);
+    checkEvidencePath(target);
     if (!within(root, target)) throw new Error('Source path escapes repository root.');
     if (cache.has(target)) return cache.get(target).text;
     const fd = openSync(target, 'r');
@@ -34,7 +39,7 @@ export function createSourceProcessor({ repositoryRoot, limits: options }) {
       let text;
       try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, count)); }
       catch { cache.set(target, { error: 'Source content is not valid UTF-8.' }); return; }
-      cache.set(target, { text }); return text;
+      cache.set(target, { text, sensitive: containsCredential(text) }); return text;
     } finally { closeSync(fd); }
   }
   function extract(sources, includedIds = new Set(sources.map(source => source.id))) {
@@ -48,6 +53,11 @@ export function createSourceProcessor({ repositoryRoot, limits: options }) {
         if (loaded.reason) { issue(source, 'warning', loaded.reason); continue; }
         if (!includedIds.has(source.id)) continue;
         if (source.startLine === undefined) { issue(source, 'warning', loaded.text ? 'File-level evidence has no explicit line range; location retained without a snippet.' : 'Source file is empty; location retained without a snippet.'); continue; }
+        // Omit the entire excerpt, including ranges inside multiline credentials.
+        if (loaded.sensitive) {
+          issue(source, 'warning', 'Possible credential in source. Location retained without a snippet.');
+          continue;
+        }
         const lines = loaded.lines ||= loaded.text ? loaded.text.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/) : [];
         if (!Number.isSafeInteger(source.startLine) || !Number.isSafeInteger(source.endLine) || source.startLine < 1 || source.endLine < source.startLine || source.endLine > lines.length) { issue(source, 'error', `Invalid source range ${source.startLine}–${source.endLine}; file has ${lines.length} lines.`); continue; }
         const key = JSON.stringify([target, source.startLine, source.endLine]);

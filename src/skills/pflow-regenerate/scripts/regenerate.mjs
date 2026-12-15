@@ -1,3 +1,4 @@
+import { checkEvidencePath, checkPublication } from '../../../../validation/evidence-policy.mjs';
 // Applies reviewed M5 candidates, not source analysis. No public artifact/impact schema.
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +33,7 @@ export function flowBlocks(markdown='',prefix='flow_') {
   if(pending)append(pending.lines);return new Map([...blocks].map(([id,lines])=>[id,lines.join('')]));
 }
 export async function prepareRegeneration({repositoryRoot,bundleRoot,baselineSourceRoot,baselineBundleRoot,snapshotCommit,generatedBaselineConfirmed,impactPlan,changeSet,candidateGraph,candidateDocuments={}}) {
+  checkPublication([candidateGraph, candidateDocuments]);
   if(!generatedBaselineConfirmed)fail('generated-text ownership is not established; preserve originals and request a reviewed ownership decision.');
   if(impactPlan?.mode!=='targeted'||impactPlan.unresolved?.length)fail('broader reanalysis is required; unresolved/full impact plans cannot be silently applied.');
   if(!changeSet?.fingerprint||snapshotCommit!==changeSet.baselineCommit||impactPlan.baselineCommit!==snapshotCommit||impactPlan.scope!==changeSet.scope||impactPlan.targetCommit!==changeSet.targetCommit)fail('missing/conflicting baseline provenance or comparison scope.');
@@ -52,7 +54,8 @@ export async function prepareRegeneration({repositoryRoot,bundleRoot,baselineSou
   const currentEvidence=currentScope();
   if(changeSet.scope==='commit'&&currentEvidence.changes.some(c=>[c.path,...(c.oldPath?[c.oldPath]:[])].some(p=>!inside(bundle,path.resolve(repo,p)))))fail('current source differs from selected target commit; use a matching source tree or a reviewed working-tree plan.');
   const sourceEvidence=()=>JSON.stringify(candidateGraph.sources.map(s=>{
-    const physical=realpathSync(path.join(repo,relative(s.path)));if(!inside(repo,physical)||!lstatSync(physical).isFile())fail(`source ${s.path} is not a contained regular file.`);
+    checkEvidencePath(s.path);
+    const physical=realpathSync(path.join(repo,relative(s.path)));checkEvidencePath(physical);if(!inside(repo,physical)||!lstatSync(physical).isFile())fail(`source ${s.path} is not a contained regular file.`);
     return [s.id,s.path,path.relative(repo,physical),createHash('sha256').update(readFileSync(physical)).digest('hex')];
   }));
   const expectedSourceEvidence=sourceEvidence();
@@ -94,7 +97,7 @@ export async function prepareRegeneration({repositoryRoot,bundleRoot,baselineSou
     // Materialize only referenced current source blobs in original relative layout.
     // Keep contained aliases as aliases so M1's realpath evidence checks still hold.
     for(const s of candidateGraph.sources){
-      const p=relative(s.path),physical=realpathSync(path.join(repo,p));if(!inside(repo,physical)||!lstatSync(physical).isFile())fail(`source ${p} is not a contained regular file.`);
+      const p=relative(s.path),physical=realpathSync(path.join(repo,p));checkEvidencePath(physical);if(!inside(repo,physical)||!lstatSync(physical).isFile())fail(`source ${p} is not a contained regular file.`);
       if(inside(bundle,physical))fail(`source evidence ${p} overlaps generated output.`);
       const canonical=path.relative(repo,physical),dest=path.join(shadow,canonical);mkdirSync(path.dirname(dest),{recursive:true});writeFileSync(dest,readFileSync(physical));
       const alias=path.join(shadow,p);if(path.resolve(alias)!==path.resolve(dest)){mkdirSync(path.dirname(alias),{recursive:true});try{lstatSync(alias);}catch(e){if(e.code==='ENOENT')symlinkSync(path.relative(path.dirname(alias),dest),alias);else throw e;}}

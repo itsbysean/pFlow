@@ -1,3 +1,4 @@
+import { checkEvidencePath, privatePath, checkPublication } from '../validation/evidence-policy.mjs';
 import { constants, accessSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { validateStructure } from '../validation/validate-artifact.mjs';
@@ -20,7 +21,9 @@ function rootDirectory(input, label = 'Input') {
   catch { throw new BuildError([diagnostic(typeof input === 'string' ? input : '.', 'discovery', '/', `${label} directory is missing or unreadable.`)]); }
 }
 function containedFile(root, target) {
+  checkEvidencePath(target);
   const canonical = realpathSync(target);
+  checkEvidencePath(canonical);
   if (!within(root, canonical)) throw new Error('Path escapes input root.');
   if (!statSync(canonical).isFile()) throw new Error('Expected a regular file.');
   return canonical;
@@ -38,7 +41,7 @@ export function discoverArtifacts(input) {
       if (entry.name === 'architecture.json') {
         try { containedFile(root, target); artifacts.push(at); }
         catch (error) { errors.push(diagnostic(at, 'discovery', '/', error.message)); }
-      } else if (entry.isDirectory() && entry.name !== '.git') walk(target);
+      } else if (entry.isDirectory() && entry.name !== '.git' && !privatePath(entry.name)) walk(target);
     }
   }
   walk(root);
@@ -85,7 +88,7 @@ export function prepareBuild({ input, output, repositoryRoot, limits }) {
     let resolved, docsRoot;
     let architecture;
     try { architecture = JSON.parse(readFileSync(containedFile(discovered.root, absolute), 'utf8')); }
-    catch (error) { errors.push(diagnostic(file, 'load', '/', error instanceof SyntaxError ? `Invalid JSON: ${error.message}` : error.message)); continue; }
+    catch (error) { errors.push(diagnostic(file, 'load', '/', error instanceof SyntaxError ? 'Invalid JSON in architecture.json.' : error.message)); continue; }
     if (!validateStructure(architecture)) {
       errors.push(...validateStructure.errors.map(error => {
         const expected = error.keyword === 'const' ? `: ${JSON.stringify(error.params.allowedValue)}` : error.keyword === 'enum' ? `: ${error.params.allowedValues.join(', ')}` : '';
@@ -107,6 +110,7 @@ export function prepareBuild({ input, output, repositoryRoot, limits }) {
       for (const name of [...names].sort(compare)) {
         const target = containedFile(discovered.root, path.join(docsRoot, name));
         const markdown = readFileSync(target, 'utf8');
+        checkPublication(markdown);
         documents.push({ path: name, markdown, ...processMarkdown(markdown, { path: name, sources: architecture.sources }) }); protectedPaths.push(target);
       }
       protectedPaths.push(absolute, ...architecture.sources.map(source => realpathSync(path.join(sourceRoot, source.path))));
@@ -116,7 +120,7 @@ export function prepareBuild({ input, output, repositoryRoot, limits }) {
       diagnostics.push(...issues.filter(issue => issue.severity === 'warning'));
       let findings;
       try {findings=loadFindings(resolved.bundleRoot,{architecture,repositoryRoot:sourceRoot});}
-      catch(error){errors.push(diagnostic(portable(path.relative(discovered.root,path.join(resolved.bundleRoot,'findings.json'))),'findings','/',error.message));continue;}
+      catch(error){errors.push(diagnostic(portable(path.relative(discovered.root,path.join(resolved.bundleRoot,'findings.json'))),'findings','/',error instanceof SyntaxError ? 'Invalid JSON in findings.json.' : error.message));continue;}
       if(findings) {
         protectedPaths.push(findings.path,...findings.protectedPaths);
         diagnostics.push(...findings.diagnostics.map(issue=>({artifact:file,...issue})));

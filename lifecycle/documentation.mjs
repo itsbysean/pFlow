@@ -1,3 +1,4 @@
+import { checkEvidencePath, privatePath, checkPublication } from '../validation/evidence-policy.mjs';
 // VCS-independent lifecycle mechanics. Analysis remains in the AI Skill.
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,6 +41,7 @@ function root(value) {
 }
 function bytesAt(directory, name) {
   const file = checkedPath(path.join(directory, relative(name)));
+  checkEvidencePath(file);
   if (!containsPath(directory, file) || !lstatSync(file).isFile()) fail(`not a contained regular file: ${name}`);
   return readFileSync(file);
 }
@@ -71,6 +73,7 @@ function checkScopes(scopes, graph) {
   const ids = new Set(graph.flows.map(f => f.id));
   return scopes.map(s => {
     if (!kinds.includes(s.kind) || !Array.isArray(s.flowIds) || s.flowIds.some(id => !ids.has(id)) || Object.keys(s).some(k => !['path','kind','flowIds'].includes(k))) fail('invalid source scope');
+    checkEvidencePath(s.path);
     const name=relative(s.path).replace(/\/$/, '');
     if(name.split('/').some(p=>['.git','.svn','node_modules'].includes(p))) fail('source scopes must exclude VCS metadata and installed dependency trees');
     return { path: name, kind: s.kind, flowIds: sorted(s.flowIds) };
@@ -86,6 +89,7 @@ function inventory(evidenceRoot, bundle, scopes, evidenceUpdates = {}) {
     files.set(name, hash(bytes));
   }
   function walk(name) {
+    if (privatePath(name)) return;
     const absolute = checkedPath(path.join(evidenceRoot, name));
     // Only captured evidence may be tracked inside generated output.
     if (containsPath(bundle, absolute) && !containsPath(path.join(bundle, 'evidence'), absolute)) return;
@@ -119,6 +123,8 @@ function sourceOrigins(graph, scopes, files) {
 function amendments(bundle, updates = {}) {
   if (!updates || typeof updates !== 'object' || Array.isArray(updates)) fail('evidenceUpdates must be an object');
   for (const [name, text] of Object.entries(updates)) {
+    checkEvidencePath(name);
+    checkPublication(text);
     if (!/^evidence\/[^/]+\.md$/.test(relative(name)) || typeof text !== 'string' || !text.isWellFormed()) fail('capture amendments as exact UTF-8 evidence/*.md files');
     if (existsSync(path.join(bundle,name))) fail(`confirmed evidence is immutable; capture a new amendment instead: ${name}`);
   }
@@ -218,6 +224,7 @@ function preserveUnaffected(before, after, affected, beforeCoverage, afterCovera
 /** Candidate graph/prose come from reviewed AI analysis, never text replacement. */
 export async function prepareLifecycle({bundleRoot,evidenceRoot,operation='update',planToken,candidateGraph,candidateDocuments={},evidenceUpdates={},documentationId,scopes,coverage,limitations,reviewedFlowIds=[],fullReplacementApproved=false} = {}) {
   const bundle = checkedPath(bundleRoot), evidence = root(evidenceRoot);
+  checkPublication([candidateGraph, candidateDocuments, coverage, limitations]);
   if(!['create','update','full'].includes(operation)) fail('invalid operation');
   const exists = existsSync(bundle);
   if(operation==='create' && exists && readdirSync(bundle).some(name => !['flows','diagrams','evidence'].includes(name) || !lstatSync(path.join(bundle,name)).isDirectory() || lstatSync(path.join(bundle,name)).isSymbolicLink() || readdirSync(path.join(bundle,name)).length)) fail('new documentation needs a fresh empty destination; never overwrite an existing bundle');

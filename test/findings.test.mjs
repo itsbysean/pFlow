@@ -93,3 +93,13 @@ test('malformed Snapshot scope entries mark results stale without breaking base 
  const f=fixture(t);f.writeCandidate();writeFileSync(path.join(f.bundle,'snapshot.json'),JSON.stringify({snapshotVersion:'1.0.0',scopes:[null],files:{'src/orders.mjs':'unused'}}));
  const prepared=prepareBuild({input:f.bundle,repositoryRoot:f.root,output:path.join(f.bundle,'architecture.html')});assert.equal(prepared.artifacts[0].findings.rows[0].state,'stale');assert.match(prepared.artifacts[0].findings.rows[0].reasons.join(' '),/provenance is invalid/);
 });
+
+test('sensitive evidence cannot be published as a finding excerpt', t => {
+ const f=fixture(t),doc=f.candidate();
+ writeFileSync(f.source,readFileSync(f.source,'utf8')+'\n// api_key=PFLOW_FAKE_ONLY_0821\n');
+ const result=inspectFindings(doc,options(f));
+ assert.equal(result.rows[0].state,'stale');
+ assert.deepEqual(result.rows[0].snippets,[]);
+ assert.ok(!JSON.stringify(result).includes('PFLOW_FAKE_ONLY_0821'));
+ assert.throws(()=>captureFindingEvidence({repositoryRoot:f.root,sources:f.graph.sources}),/Possible credential/);
+});
