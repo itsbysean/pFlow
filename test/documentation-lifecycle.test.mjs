@@ -280,3 +280,21 @@ test('directory scopes with trailing slashes track the same files and changes',a
  await stage.apply();
  assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
 });
+
+test('private files do not enter a directory snapshot or an explicit source scope',async t=>{
+ const f=fixture(t);
+ put(path.join(f.evidence,'source/.pypirc'),'fixture only');
+ await create(f,{scopes:[{path:'source',kind:'code',flowIds:[]}]});
+ const snapshot=JSON.parse(readFileSync(path.join(f.bundle,'snapshot.json')));
+ assert.ok(Object.hasOwn(snapshot.files,'source/one.txt'));
+ assert.ok(!Object.hasOwn(snapshot.files,'source/.pypirc'));
+ const other=fixture(t);
+ await assert.rejects(create(other,{scopes:[{path:'source/.pypirc',kind:'code',flowIds:[]}]}),/Private evidence/);
+});
+
+test('prompt credentials are refused before creating the bundle',async t=>{
+ const f=fixture(t,{prompt:true});
+ f.evidenceUpdates['evidence/one.md']='password=PFLOW_FAKE_ONLY_0821';
+ await assert.rejects(create(f),/Possible credential/);
+ assert.equal(existsSync(f.bundle),false);
+});

@@ -117,7 +117,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   try { await runCLI(process.argv.slice(2)); }
   catch (error) {
     if (error instanceof BuildError) for (const d of error.diagnostics) process.stderr.write(`${safe(d.artifact)} [${d.phase}] ${safe(d.path)}: ${safe(d.message)}${d.suggestion?` Suggested action: ${safe(d.suggestion)}`:''}\n`);
-    else process.stderr.write(`pflow: ${safe(error.message)}\nUse --help for usage.\n`);
+    else process.stderr.write(`pflow: ${error instanceof SyntaxError ? 'Invalid JSON input.' : safe(error.message)}\nUse --help for usage.\n`);
     process.exitCode = 1;
   }
 }

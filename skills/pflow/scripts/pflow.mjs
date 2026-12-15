@@ -13552,12 +13552,17 @@ var privateKey = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i;
 var userInfo = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s/@:]+:[^\s/@]+@/i;
 var authHeader = /\b(?:Bearer|Authorization:[ \t]*Basic)[ \t]+[A-Za-z0-9._~+/-]{8,}={0,2}/i;
 var knownToken = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}|sk-(?:proj-)?[A-Za-z0-9_-]{24,})\b/;
-var field = "(?:^|[^a-z0-9])(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|client[_-]?secret|private[_-]?key|secret[_-]?access[_-]?key)";
+var fieldName = "(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|client[_-]?secret|private[_-]?key|secret[_-]?access[_-]?key)";
+var field = "(?:^|[^a-z0-9])" + fieldName;
+var xmlValue = new RegExp("<" + fieldName + String.raw`\s*>\s*([^<]+)`, "gi");
 var secretField = new RegExp(field + "$", "i");
 var assignment = new RegExp(field + String.raw`["']?\s*(?::|=(?!=))\s*(?:"([^"]+)"|'([^']+)'|([^\s,;"'<>]+))`, "gi");
 var reference = /^(?:\$\{[\w.]+\}|\$[\w]+|process\.env\.[\w]+|null|undefined|\*+|\[redacted\])$/i;
 function containsCredential(text2) {
   if (privateKey.test(text2) || userInfo.test(text2) || authHeader.test(text2) || knownToken.test(text2)) return true;
+  for (const [, value] of text2.matchAll(xmlValue)) {
+    if (value.trim() && !reference.test(value.trim())) return true;
+  }
   for (const [, double, single, bare] of text2.matchAll(assignment)) {
     if (!reference.test(double ?? single ?? bare)) return true;
   }
@@ -26192,7 +26197,7 @@ function prepareBuild({ input, output, repositoryRoot, limits }) {
     try {
       architecture = JSON.parse(readFileSync4(containedFile(discovered.root, absolute), "utf8"));
     } catch (error) {
-      errors.push(diagnostic(file, "load", "/", error instanceof SyntaxError ? `Invalid JSON: ${error.message}` : error.message));
+      errors.push(diagnostic(file, "load", "/", error instanceof SyntaxError ? "Invalid JSON in architecture.json." : error.message));
       continue;
     }
     if (!validateStructure(architecture)) {
@@ -26236,7 +26241,7 @@ function prepareBuild({ input, output, repositoryRoot, limits }) {
       try {
         findings = loadFindings(resolved.bundleRoot, { architecture, repositoryRoot: sourceRoot });
       } catch (error) {
-        errors.push(diagnostic(portable(path6.relative(discovered.root, path6.join(resolved.bundleRoot, "findings.json"))), "findings", "/", error.message));
+        errors.push(diagnostic(portable(path6.relative(discovered.root, path6.join(resolved.bundleRoot, "findings.json"))), "findings", "/", error instanceof SyntaxError ? "Invalid JSON in findings.json." : error.message));
         continue;
       }
       if (findings) {
@@ -27864,7 +27869,7 @@ if (process.argv[1] && realpathSync14(process.argv[1]) === realpathSync14(fileUR
   } catch (error) {
     if (error instanceof BuildError) for (const d of error.diagnostics) process.stderr.write(`${safe(d.artifact)} [${d.phase}] ${safe(d.path)}: ${safe(d.message)}${d.suggestion ? ` Suggested action: ${safe(d.suggestion)}` : ""}
 `);
-    else process.stderr.write(`pflow: ${safe(error.message)}
+    else process.stderr.write(`pflow: ${error instanceof SyntaxError ? "Invalid JSON input." : safe(error.message)}
 Use --help for usage.
 `);
     process.exitCode = 1;
