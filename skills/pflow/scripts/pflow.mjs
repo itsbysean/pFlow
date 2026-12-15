@@ -13539,6 +13539,45 @@ import { readFileSync as readFileSync11, realpathSync as realpathSync14 } from "
 import path16 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
+// validation/evidence-policy.mjs
+init_define_PFLOW_VIEWER_ASSETS();
+var privateName = /^(?:\.env(?:\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.ssh|\.aws|\.kube|\.docker|\.gnupg|\.secrets?|credentials?(?:\..*)?|secrets?(?:\.(?:json|ya?ml|xml|toml|ini|properties|env))?|application_default_credentials\.json|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.(?:pem|key|p12|pfx|jks|keystore))$/i;
+function privatePath(name) {
+  return name.split(/[\\/]/).some((part) => privateName.test(part));
+}
+function checkEvidencePath(name) {
+  if (privatePath(name)) throw new Error("Private evidence path excluded. Cite a safe caller instead.");
+}
+var privateKey = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i;
+var userInfo = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s/@:]+:[^\s/@]+@/i;
+var authHeader = /\b(?:Bearer|Authorization:[ \t]*Basic)[ \t]+[A-Za-z0-9._~+/-]{8,}={0,2}/i;
+var knownToken = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[A-Z0-9]{16}|sk-(?:proj-)?[A-Za-z0-9_-]{24,})\b/;
+var field = "(?:^|[^a-z0-9])(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|client[_-]?secret|private[_-]?key|secret[_-]?access[_-]?key)";
+var secretField = new RegExp(field + "$", "i");
+var assignment = new RegExp(field + String.raw`["']?\s*(?::|=(?!=))\s*(?:"([^"]+)"|'([^']+)'|([^\s,;"'<>]+))`, "gi");
+var reference = /^(?:\$\{[\w.]+\}|\$[\w]+|process\.env\.[\w]+|null|undefined|\*+|\[redacted\])$/i;
+function containsCredential(text2) {
+  if (privateKey.test(text2) || userInfo.test(text2) || authHeader.test(text2) || knownToken.test(text2)) return true;
+  for (const [, double, single, bare] of text2.matchAll(assignment)) {
+    if (!reference.test(double ?? single ?? bare)) return true;
+  }
+  return false;
+}
+var refuse = () => {
+  throw new Error("Possible credential in documentation. Remove it before publication.");
+};
+function checkPublication(value) {
+  if (typeof value === "string") {
+    if (containsCredential(value)) refuse();
+  } else if (value && typeof value === "object") {
+    for (const [key2, child] of Object.entries(value)) {
+      if (containsCredential(key2)) refuse();
+      if (secretField.test(key2) && child != null && child !== "" && !reference.test(String(child))) refuse();
+      checkPublication(child);
+    }
+  }
+}
+
 // package.json
 var package_default = {
   name: "pflow-data-contract",
@@ -13989,6 +14028,11 @@ function validateArtifact(data, { docsRoot, sourceRoot, readSourceText }) {
       message: error.message
     }));
   }
+  try {
+    checkPublication(data);
+  } catch (error) {
+    return [{ phase: "semantic", path: "/", message: error.message }];
+  }
   const errors = [];
   const fail9 = (at, message) => errors.push({ phase: "semantic", path: at, message });
   const entries3 = /* @__PURE__ */ new Map();
@@ -14023,9 +14067,17 @@ function validateArtifact(data, { docsRoot, sourceRoot, readSourceText }) {
       fail9(at, `Path must remain relative and inside its root: ${relative3}`);
       return;
     }
+    if (privatePath(relative3)) {
+      fail9(at, "Private evidence path excluded.");
+      return;
+    }
     try {
       const canonicalRoot = realpathSync(root2);
       const target = realpathSync(path.resolve(canonicalRoot, relative3));
+      if (privatePath(target)) {
+        fail9(at, "Private evidence path excluded.");
+        return;
+      }
       const rel = path.relative(canonicalRoot, target);
       if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
         fail9(at, `Path escapes its root: ${relative3}`);
@@ -14149,7 +14201,9 @@ function validateDocumentation(data, { docsRoot, sourceRoot, readSourceText }) {
   for (const file of [...files].sort()) {
     let text2;
     try {
+      checkEvidencePath(file);
       const target = realpathSync2(path2.resolve(canonicalRoot, file));
+      checkEvidencePath(target);
       const relative3 = path2.relative(canonicalRoot, target);
       if (relative3.startsWith(`..${path2.sep}`) || relative3 === ".." || path2.isAbsolute(relative3)) {
         fail9(file, "Document escapes bundle root");
@@ -14159,6 +14213,12 @@ function validateDocumentation(data, { docsRoot, sourceRoot, readSourceText }) {
       text2 = readFileSync2(target, "utf8");
     } catch {
       fail9(file, "Missing Markdown document");
+      continue;
+    }
+    try {
+      checkPublication(text2);
+    } catch (error) {
+      fail9(file, error.message);
       continue;
     }
     const document2 = { definitions: /* @__PURE__ */ new Map(), labels: /* @__PURE__ */ new Set(), citations: /* @__PURE__ */ new Set() };
@@ -25529,7 +25589,9 @@ function within(root2, target) {
 }
 function resolveSourceFile(root2, relative3) {
   if (typeof relative3 !== "string" || !relative3 || relative3.includes("\\") || relative3.includes("\0") || path3.posix.isAbsolute(relative3) || /^[A-Za-z]:/.test(relative3) || relative3.split("/").includes("..")) throw new Error("Source path must remain relative and inside its root.");
+  checkEvidencePath(relative3);
   const target = realpathSync3(path3.resolve(root2, relative3));
+  checkEvidencePath(target);
   if (!within(realpathSync3(root2), target)) throw new Error("Source path escapes repository root.");
   if (!statSync3(target).isFile()) throw new Error("Source must be a regular file.");
   return target;
@@ -25537,7 +25599,9 @@ function resolveSourceFile(root2, relative3) {
 function createSourceProcessor({ repositoryRoot, limits: options }) {
   const limits = sourceLimits(options), cache = /* @__PURE__ */ new Map(), root2 = realpathSync3(repositoryRoot);
   function readText(target) {
+    checkEvidencePath(target);
     target = realpathSync3(target);
+    checkEvidencePath(target);
     if (!within(root2, target)) throw new Error("Source path escapes repository root.");
     if (cache.has(target)) return cache.get(target).text;
     const fd = openSync(target, "r");
@@ -25562,7 +25626,7 @@ function createSourceProcessor({ repositoryRoot, limits: options }) {
         cache.set(target, { error: "Source content is not valid UTF-8." });
         return;
       }
-      cache.set(target, { text: text2 });
+      cache.set(target, { text: text2, sensitive: containsCredential(text2) });
       return text2;
     } finally {
       closeSync(fd);
@@ -25588,6 +25652,10 @@ function createSourceProcessor({ repositoryRoot, limits: options }) {
         if (!includedIds.has(source.id)) continue;
         if (source.startLine === void 0) {
           issue(source, "warning", loaded.text ? "File-level evidence has no explicit line range; location retained without a snippet." : "Source file is empty; location retained without a snippet.");
+          continue;
+        }
+        if (loaded.sensitive) {
+          issue(source, "warning", "Possible credential in source. Location retained without a snippet.");
           continue;
         }
         const lines = loaded.lines ||= loaded.text ? loaded.text.replace(/(?:\r\n|\r|\n)$/, "").split(/\r\n|\r|\n/) : [];
@@ -25856,6 +25924,7 @@ function captureFindingEvidence({ repositoryRoot, sources }) {
   return evidence;
 }
 function inspectFindings(document2, { architecture, repositoryRoot, strict = false, bundleRoot } = {}) {
+  checkPublication(document2);
   validateFindingDocument(document2);
   const digest2 = architectureHash(architecture), rows = [], diagnostics = [], protectedPaths = [], sources = [], records = /* @__PURE__ */ new Map();
   const processor = createSourceProcessor({ repositoryRoot }), hashes = /* @__PURE__ */ new Map(), sourceErrors = /* @__PURE__ */ new Map();
@@ -26033,7 +26102,9 @@ function rootDirectory(input, label = "Input") {
   }
 }
 function containedFile(root2, target) {
+  checkEvidencePath(target);
   const canonical2 = realpathSync6(target);
+  checkEvidencePath(canonical2);
   if (!within2(root2, canonical2)) throw new Error("Path escapes input root.");
   if (!statSync5(canonical2).isFile()) throw new Error("Expected a regular file.");
   return canonical2;
@@ -26058,7 +26129,7 @@ function discoverArtifacts(input) {
         } catch (error) {
           errors.push(diagnostic(at, "discovery", "/", error.message));
         }
-      } else if (entry.isDirectory() && entry.name !== ".git") walk(target);
+      } else if (entry.isDirectory() && entry.name !== ".git" && !privatePath(entry.name)) walk(target);
     }
   }
   walk(root2);
@@ -26146,12 +26217,13 @@ function prepareBuild({ input, output, repositoryRoot, limits }) {
     }
     const names = /* @__PURE__ */ new Set(["index.md"]);
     const entities2 = [...architecture.entryPoints, ...architecture.flows.flatMap((flow) => [flow, ...flow.nodes, ...flow.edges])];
-    for (const entity of entities2) for (const reference of entity.docs || []) names.add(path6.posix.normalize(reference.path));
+    for (const entity of entities2) for (const reference2 of entity.docs || []) names.add(path6.posix.normalize(reference2.path));
     const documents = [];
     try {
       for (const name of [...names].sort(compare)) {
         const target = containedFile(discovered.root, path6.join(docsRoot, name));
         const markdown = readFileSync4(target, "utf8");
+        checkPublication(markdown);
         documents.push({ path: name, markdown, ...processMarkdown(markdown, { path: name, sources: architecture.sources }) });
         protectedPaths.push(target);
       }
@@ -26483,6 +26555,8 @@ function collectGitChanges({ repositoryRoot, baseline, scope, target } = {}) {
         throw fail4(`unsupported working-tree scope: ${JSON.stringify(hidden.slice(2))} has assume-unchanged or skip-worktree set. Use commit scope, or explicitly resolve these index flags before retrying. The index was not changed.`);
       }
     }
+    const paths = run2([...diff, "--no-renames", "--name-only", "-z", "--"]).split("\0");
+    if (paths.some(privatePath)) throw fail4("Private files changed. Use an explicit safe comparison scope.");
     const status = scope === "working-tree" ? run2(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"]) : "";
     const names = run2([...diff, "--name-status", "-z", "--"]).split("\0");
     const changes = [];
@@ -26507,6 +26581,7 @@ function collectGitChanges({ repositoryRoot, baseline, scope, target } = {}) {
     }
     if (scope === "working-tree") {
       for (const path17 of run2(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean)) {
+        if (privatePath(path17)) continue;
         const absolute = resolve(root2, path17);
         const stat = lstatSync5(absolute);
         if (!stat.isFile() && !stat.isSymbolicLink()) {
@@ -26735,6 +26810,7 @@ async function entries2(root2) {
   const result = [];
   async function visit(relative3) {
     const absolute = path11.join(root2, relative3);
+    checkEvidencePath(absolute);
     const stat = await fs.lstat(absolute);
     if (stat.isSymbolicLink()) throw new Error(`Symlinks are not allowed in a bundle: ${absolute}`);
     if (stat.isDirectory()) {
@@ -26914,6 +26990,7 @@ function flowBlocks(markdown = "", prefix = "flow_") {
   return new Map([...blocks].map(([id, lines2]) => [id, lines2.join("")]));
 }
 async function prepareRegeneration({ repositoryRoot, bundleRoot, baselineSourceRoot, baselineBundleRoot, snapshotCommit, generatedBaselineConfirmed, impactPlan, changeSet, candidateGraph, candidateDocuments = {} }) {
+  checkPublication([candidateGraph, candidateDocuments]);
   if (!generatedBaselineConfirmed) fail5("generated-text ownership is not established; preserve originals and request a reviewed ownership decision.");
   if (impactPlan?.mode !== "targeted" || impactPlan.unresolved?.length) fail5("broader reanalysis is required; unresolved/full impact plans cannot be silently applied.");
   if (!changeSet?.fingerprint || snapshotCommit !== changeSet.baselineCommit || impactPlan.baselineCommit !== snapshotCommit || impactPlan.scope !== changeSet.scope || impactPlan.targetCommit !== changeSet.targetCommit) fail5("missing/conflicting baseline provenance or comparison scope.");
@@ -26939,7 +27016,9 @@ async function prepareRegeneration({ repositoryRoot, bundleRoot, baselineSourceR
   const currentEvidence = currentScope();
   if (changeSet.scope === "commit" && currentEvidence.changes.some((c) => [c.path, ...c.oldPath ? [c.oldPath] : []].some((p) => !inside(bundle, path12.resolve(repo, p))))) fail5("current source differs from selected target commit; use a matching source tree or a reviewed working-tree plan.");
   const sourceEvidence = () => JSON.stringify(candidateGraph.sources.map((s) => {
+    checkEvidencePath(s.path);
     const physical = realpathSync10(path12.join(repo, relative(s.path)));
+    checkEvidencePath(physical);
     if (!inside(repo, physical) || !lstatSync6(physical).isFile()) fail5(`source ${s.path} is not a contained regular file.`);
     return [s.id, s.path, path12.relative(repo, physical), createHash5("sha256").update(readFileSync7(physical)).digest("hex")];
   }));
@@ -27002,6 +27081,7 @@ async function prepareRegeneration({ repositoryRoot, bundleRoot, baselineSourceR
     if (!isDeepStrictEqual(candidateGraph, currentGraph)) writeFileSync2(path12.join(staged, currentLayout.graphRelative), JSON.stringify(candidateGraph, null, 2) + "\n");
     for (const s of candidateGraph.sources) {
       const p = relative(s.path), physical = realpathSync10(path12.join(repo, p));
+      checkEvidencePath(physical);
       if (!inside(repo, physical) || !lstatSync6(physical).isFile()) fail5(`source ${p} is not a contained regular file.`);
       if (inside(bundle, physical)) fail5(`source evidence ${p} overlaps generated output.`);
       const canonical2 = path12.relative(repo, physical), dest = path12.join(shadow, canonical2);
@@ -27206,6 +27286,7 @@ function root(value) {
 }
 function bytesAt(directory, name) {
   const file = checkedPath(path14.join(directory, relative2(name)));
+  checkEvidencePath(file);
   if (!containsPath(directory, file) || !lstatSync8(file).isFile()) fail7(`not a contained regular file: ${name}`);
   return readFileSync9(file);
 }
@@ -27236,6 +27317,7 @@ function checkScopes(scopes, graph) {
   const ids = new Set(graph.flows.map((f) => f.id));
   return scopes.map((s) => {
     if (!kinds.includes(s.kind) || !Array.isArray(s.flowIds) || s.flowIds.some((id) => !ids.has(id)) || Object.keys(s).some((k) => !["path", "kind", "flowIds"].includes(k))) fail7("invalid source scope");
+    checkEvidencePath(s.path);
     const name = relative2(s.path).replace(/\/$/, "");
     if (name.split("/").some((p) => [".git", ".svn", "node_modules"].includes(p))) fail7("source scopes must exclude VCS metadata and installed dependency trees");
     return { path: name, kind: s.kind, flowIds: sorted2(s.flowIds) };
@@ -27250,6 +27332,7 @@ function inventory(evidenceRoot, bundle, scopes, evidenceUpdates = {}) {
     files.set(name, hash4(bytes));
   }
   function walk(name) {
+    if (privatePath(name)) return;
     const absolute = checkedPath(path14.join(evidenceRoot, name));
     if (containsPath(bundle, absolute) && !containsPath(path14.join(bundle, "evidence"), absolute)) return;
     if (!existsSync(absolute)) return;
@@ -27281,6 +27364,8 @@ function sourceOrigins(graph, scopes, files) {
 function amendments(bundle, updates = {}) {
   if (!updates || typeof updates !== "object" || Array.isArray(updates)) fail7("evidenceUpdates must be an object");
   for (const [name, text2] of Object.entries(updates)) {
+    checkEvidencePath(name);
+    checkPublication(text2);
     if (!/^evidence\/[^/]+\.md$/.test(relative2(name)) || typeof text2 !== "string" || !text2.isWellFormed()) fail7("capture amendments as exact UTF-8 evidence/*.md files");
     if (existsSync(path14.join(bundle, name))) fail7(`confirmed evidence is immutable; capture a new amendment instead: ${name}`);
   }
@@ -27391,6 +27476,7 @@ function preserveUnaffected(before2, after2, affected, beforeCoverage, afterCove
 }
 async function prepareLifecycle({ bundleRoot, evidenceRoot, operation = "update", planToken, candidateGraph, candidateDocuments = {}, evidenceUpdates = {}, documentationId, scopes, coverage, limitations, reviewedFlowIds = [], fullReplacementApproved = false } = {}) {
   const bundle = checkedPath(bundleRoot), evidence = root(evidenceRoot);
+  checkPublication([candidateGraph, candidateDocuments, coverage, limitations]);
   if (!["create", "update", "full"].includes(operation)) fail7("invalid operation");
   const exists = existsSync(bundle);
   if (operation === "create" && exists && readdirSync3(bundle).some((name) => !["flows", "diagrams", "evidence"].includes(name) || !lstatSync8(path14.join(bundle, name)).isDirectory() || lstatSync8(path14.join(bundle, name)).isSymbolicLink() || readdirSync3(path14.join(bundle, name)).length)) fail7("new documentation needs a fresh empty destination; never overwrite an existing bundle");
@@ -27677,7 +27763,10 @@ No npm install, development checkout, server or network is needed at runtime.
 `;
 function request(args, keys2) {
   if (args.length !== 2 || args[0] !== "--request" || !args[1]?.trim()) throw new Error("Expected --request <options.json>.");
-  const value = JSON.parse(readFileSync11(args[1], "utf8"));
+  checkEvidencePath(args[1]);
+  const file = realpathSync14(args[1]);
+  checkEvidencePath(file);
+  const value = JSON.parse(readFileSync11(file, "utf8"));
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Request must be a JSON object.");
   for (const key2 of Object.keys(value)) if (!keys2.includes(key2)) throw new Error(`Unsupported request field: ${key2}.`);
   for (const key2 of ["create", "generatedBaselineConfirmed"]) if (Object.hasOwn(value, key2) && typeof value[key2] !== "boolean") throw new Error(`${key2} must be a boolean.`);

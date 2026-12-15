@@ -3,6 +3,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkEvidencePath } from '../validation/evidence-policy.mjs';
 import metadata from '../package.json' with { type: 'json' };
 import schema from '../schema/architecture-1.0.0.schema.json' with { type: 'json' };
 import { parseArguments } from '../builder/arguments.mjs';
@@ -46,7 +47,10 @@ No npm install, development checkout, server or network is needed at runtime.
 `;
 function request(args, keys) {
   if (args.length !== 2 || args[0] !== '--request' || !args[1]?.trim()) throw new Error('Expected --request <options.json>.');
-  const value = JSON.parse(readFileSync(args[1], 'utf8'));
+  checkEvidencePath(args[1]);
+  const file = realpathSync(args[1]);
+  checkEvidencePath(file);
+  const value = JSON.parse(readFileSync(file, 'utf8'));
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Request must be a JSON object.');
   for (const key of Object.keys(value)) if (!keys.includes(key)) throw new Error(`Unsupported request field: ${key}.`);
   for (const key of ['create','generatedBaselineConfirmed']) if (Object.hasOwn(value,key) && typeof value[key] !== 'boolean') throw new Error(`${key} must be a boolean.`);

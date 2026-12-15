@@ -1,3 +1,4 @@
+import { checkPublication } from '../validation/evidence-policy.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -49,6 +50,7 @@ export function captureFindingEvidence({repositoryRoot,sources}) {
   return evidence;
 }
 export function inspectFindings(document,{architecture,repositoryRoot,strict=false,bundleRoot}={}) {
+  checkPublication(document);
   validateFindingDocument(document);
   const digest=architectureHash(architecture),rows=[],diagnostics=[],protectedPaths=[],sources=[],records=new Map();
   const processor=createSourceProcessor({repositoryRoot}),hashes=new Map(),sourceErrors=new Map();

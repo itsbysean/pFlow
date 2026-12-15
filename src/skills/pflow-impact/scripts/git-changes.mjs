@@ -1,3 +1,4 @@
+import { privatePath } from '../../../../validation/evidence-policy.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, lstatSync, readlinkSync, realpathSync } from 'node:fs';
@@ -63,6 +64,9 @@ export function collectGitChanges({ repositoryRoot, baseline, scope, target } = 
         throw fail(`unsupported working-tree scope: ${JSON.stringify(hidden.slice(2))} has assume-unchanged or skip-worktree set. Use commit scope, or explicitly resolve these index flags before retrying. The index was not changed.`);
       }
     }
+    // Never capture a patch containing a private file, including either side of a rename.
+    const paths = run([...diff, '--no-renames', '--name-only', '-z', '--']).split('\0');
+    if (paths.some(privatePath)) throw fail('Private files changed. Use an explicit safe comparison scope.');
     const status = scope === 'working-tree' ? run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none']) : '';
     const names = run([...diff, '--name-status', '-z', '--']).split('\0');
     const changes = [];
@@ -87,6 +91,7 @@ export function collectGitChanges({ repositoryRoot, baseline, scope, target } = 
     }
     if (scope === 'working-tree') {
       for (const path of run(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) {
+        if (privatePath(path)) continue;
         const absolute = resolve(root, path);
         const stat = lstatSync(absolute);
         if (!stat.isFile() && !stat.isSymbolicLink()) {

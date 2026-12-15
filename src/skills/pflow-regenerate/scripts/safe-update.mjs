@@ -1,3 +1,4 @@
+import { checkEvidencePath } from '../../../../validation/evidence-policy.mjs';
 import { constants } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
@@ -69,6 +70,7 @@ async function entries(root) {
   const result = [];
   async function visit(relative) {
     const absolute = path.join(root, relative);
+    checkEvidencePath(absolute);
     const stat = await fs.lstat(absolute);
     if (stat.isSymbolicLink()) throw new Error(`Symlinks are not allowed in a bundle: ${absolute}`);
     if (stat.isDirectory()) {
