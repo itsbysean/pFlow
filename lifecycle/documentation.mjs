@@ -256,8 +256,16 @@ export async function prepareLifecycle({bundleRoot,evidenceRoot,operation='updat
   const updates = amendments(bundle,evidenceUpdates);
   // Existing prompt statements are immutable, including explicitly approved full reruns.
   if(exists && baseline?.snapshotVersion===snapshotVersion) {
-    const current = inventory(evidence,bundle,baseline.scopes);
-    for(const p of Object.keys(baseline.files)) if(baseline.scopes.some(s=>s.kind==='natural-language'&&covers(s,p)) && current[p]!==baseline.files[p]) fail(`confirmed evidence changed: ${p}`);
+    // A damaged Snapshot can lack scopes or files. Keep every usable prompt
+    // fingerprint, including captured statements outside the replacement scopes.
+    const previousScopes=Array.isArray(baseline.scopes) ? baseline.scopes : [];
+    const promptScopes=[...previousScopes,...nextScopes].filter(s=>s?.kind==='natural-language' && typeof s.path==='string');
+    for(const [name,digest] of Object.entries(baseline.files ?? {})) {
+      if(typeof digest!=='string' || !/^[a-f0-9]{64}$/.test(digest)) continue;
+      const captured=containsPath(path.join(bundle,'evidence'),path.join(evidence,relative(name)));
+      if(!captured && !promptScopes.some(scope=>covers(scope,name))) continue;
+      if(!existsSync(path.join(evidence,name)) || hash(bytesAt(evidence,name))!==digest) fail(`confirmed evidence changed: ${name}`);
+    }
   }
   // Preserve physical relative citation topology, including external document workspaces.
   let common = path.dirname(bundle);

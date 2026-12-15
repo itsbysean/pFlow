@@ -241,3 +241,27 @@ for(const name of ['index.md','flows/one.md'])test('approved full recovery resto
  assert.deepEqual(readFileSync(file),expected);
  assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
 });
+
+for(const missing of ['scopes','files','both'])test('full recovery with missing Snapshot '+missing,async t=>{
+ const f=fixture(t,{prompt:true});await create(f);
+ const file=path.join(f.bundle,'snapshot.json');
+ const snapshot=JSON.parse(readFileSync(file));
+ if(missing!=='files')delete snapshot.scopes;
+ if(missing!=='scopes')delete snapshot.files;
+ put(file,json(snapshot));
+ await assert.rejects(()=>update(f),/full reanalysis/);
+ const stage=await recover(f);
+ await stage.apply();
+ assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
+ assert.equal(JSON.parse(readFileSync(file)).documentationId,'doc_fixture');
+});
+
+test('damaged scopes do not waive an existing prompt fingerprint',async t=>{
+ const f=fixture(t,{prompt:true});await create(f);
+ const file=path.join(f.bundle,'snapshot.json');
+ const snapshot=JSON.parse(readFileSync(file));
+ snapshot.scopes=null;
+ put(file,json(snapshot));
+ put(path.join(f.bundle,'evidence/one.md'),'Edited original');
+ await assert.rejects(()=>recover(f),/confirmed evidence changed/);
+});
