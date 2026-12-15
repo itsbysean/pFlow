@@ -106,7 +106,14 @@ for (const narrow of [true,false]) test('explanation precedes controls after reo
   return heading.top>=box.top && paragraph.top+24<=box.bottom;
  });
  assert.equal(await page.locator('.doc-target > .section-actions').evaluate(el=>el.previousElementSibling.tagName),'P');
+ const divider=page.locator('#resize-right');
+ await divider.press(narrow?'End':'Home');
+ await page.waitForFunction(()=>{
+  const top=document.querySelector('.doc-target').getBoundingClientRect().top;
+  return Math.abs(top-document.querySelector('#document-article').getBoundingClientRect().top-10)<2;
+ });
  await article.evaluate(el=>{el.scrollTop=0;});
+ await divider.press(narrow?'Home':'End');
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await article.evaluate(el=>el.scrollTop),0);
 });

@@ -6,10 +6,12 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
   const sources = () => sample?.architecture.sources || [];
   const documents = () => globalThis.pFlowDocuments?.[sample?.key] || {};
   const location = source => globalThis.pFlow.sourceLocation(source);
+  let alignedScrollTop;
   function reveal() {
     if (!currentTarget?.isConnected || byId('view-documentation').hidden) return;
     const article = byId('document-article');
     article.scrollTop += currentTarget.getBoundingClientRect().top - article.getBoundingClientRect().top - 10;
+    alignedScrollTop = article.scrollTop;
     // Disclosures can scroll the outer panel independently of the narrative.
     // Keep an explicitly located passage visible without closing those disclosures.
     const reader = byId('documentation-content'), bounds = reader.getBoundingClientRect(), target = currentTarget.getBoundingClientRect();
@@ -269,14 +271,17 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('artifact-facts').replaceChildren(...facts.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     if (locate && selected) reveal();
   }
-  // Restore the selected passage once after a collapsed reader becomes visible.
-  // Ordinary scrolling and resizing must not pull the reader back to the heading.
-  let collapsed = false;
+  // Reflow moves headings when the preceding paragraphs wrap differently.
+  // Only track the selected passage while the reader is still aligned to it.
+  const article = byId('document-article');
+  let previousWidth;
   new ResizeObserver(([entry]) => {
-    const hidden = entry.contentRect.width === 0;
-    if (collapsed && !hidden) reveal();
-    collapsed = hidden;
-  }).observe(byId('documentation-content'));
+    const width = entry.contentRect.width;
+    if (width && width !== previousWidth && (previousWidth === 0 || article.scrollTop === alignedScrollTop)) {
+      reveal();
+    }
+    previousWidth = width;
+  }).observe(article);
   byId('source-picker').addEventListener('change', renderSource);
   byId('document-picker').addEventListener('change', () => renderDocument(references[Number(byId('document-picker').value)]));
   return { setContext, openSource, openDocument, reveal, prepareSearch, openSearch };
