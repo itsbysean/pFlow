@@ -193,3 +193,14 @@ test('unreadable source produces an error without embedding content', { skip: pr
     assert.equal(result.snippets.length, 0); assert.equal(result.diagnostics[0].severity, 'error'); assert.match(result.diagnostics[0].message, /unreadable/);
   } finally { chmodSync(file, 0o600); }
 });
+
+test('citation numbers follow inline use and retain distinct ranges in the same file', () => {
+  const sources = ['src_a', 'src_b'].map((id,i)=>({ id, path:'steps.md', startLine:i+1, endLine:i+1 }));
+  const renderNotes = markdown => dom(processMarkdown(markdown,{path:'index.md', sources}).html);
+  const doc = renderNotes('[src_a]: steps.md#L1\n\n요청 확인 [src_b] 후 전달 [src_a]. 다시 확인 [src_b].\n\n[src_b]: steps.md#L2');
+  const links = [...doc.querySelectorAll('.source-link')];
+  assert.deepEqual(links.map(link=>link.textContent),['[2]','[1]','[2]','[1]','[1]']);
+  assert.deepEqual(links.map(link=>link.dataset.sourceId),['src_a','src_b','src_a','src_b','src_b']);
+  assert.match(links[1].getAttribute('aria-label'),/steps.md:2/);
+  assert.equal(renderNotes('확인 [src_a]').querySelector('button').textContent,'[1]');
+});

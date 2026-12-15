@@ -36,8 +36,12 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
     byId('source-unavailable').hidden = Boolean(snippet);
     byId('source-unavailable').textContent = content?.diagnostics?.find(issue => issue.path === source?.id)?.message || (source ? 'Evidence text is not embedded in this artifact. Only the recorded location is available.' : 'No evidence reference is available for this context.');
   }
+  function evidenceLabel(source) {
+    const number = currentView?.rendered.citations.get(source.id);
+    return number ? `[${number}] ${location(source)}` : location(source);
+  }
   function populateSources(selectedId) {
-    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = location(source); return option; }));
+    byId('source-picker').replaceChildren(...sourceIds.map(id => sources().find(source => source.id === id)).filter(Boolean).map(source => { const option = document.createElement('option'); option.value = source.id; option.textContent = evidenceLabel(source); return option; }));
     byId('source-picker').disabled = !byId('source-picker').options.length;
     if (selectedId) byId('source-picker').value = selectedId;
     renderSource();
@@ -182,6 +186,10 @@ globalThis.pFlow.createDocumentationPanel = function createDocumentationPanel({ 
         }
       }
       byId('document-contents').hidden = rendered.headings.length < 2;
+      for (const option of byId('source-picker').options) {
+        const source = sources().find(item => item.id === option.value);
+        if (source) option.textContent = evidenceLabel(source);
+      }
       decorateSections();
       clearSearchHighlights();
       if (target.anchor) markSection(target.anchor, { move: false });
