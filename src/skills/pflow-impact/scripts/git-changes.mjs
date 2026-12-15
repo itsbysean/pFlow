@@ -1,3 +1,4 @@
+import { gitEnvironment } from './git-environment.mjs';
 import { privatePath } from '../../../../validation/evidence-policy.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,24 +20,21 @@ export function collectGitChanges({ repositoryRoot, baseline, scope, target } = 
   if (scope === 'commit' && !target) throw fail('commit scope requires an explicit target commit.');
   if (scope === 'working-tree' && target !== undefined) throw fail('working-tree scope does not accept target.');
   const root = realpathSync(resolve(repositoryRoot));
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-  Object.assign(env, { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', GIT_NO_LAZY_FETCH: '1' });
+  const env = gitEnvironment();
   const options = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat'];
   const run = args => {
     try {
       return execFileSync('git', ['-C', root, ...options, ...args], {
         env, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
       });
-    } catch (error) {
-      throw fail(`Git could not read ${args[0]}. Check the repository and explicit commit references. ${String(error.stderr || '').trim()}`);
+    } catch {
+      throw fail(`Git could not read ${args[0]}. Check the repository and explicit commit references.`);
     }
   };
-  // Enumerate names only: never evaluate configured filter commands.
-  for (const entry of run(['config', '--null', '--list']).split('\0')) {
-    const key = entry.split('\n', 1)[0];
-    const value = entry.slice(key.length + 1);
+  // List keys only. Read just the promisor flags, never remote URLs or helper values.
+  for (const key of run(['config', '--null', '--name-only', '--list']).split('\0')) {
     if (/^extensions\.partialclone$/i.test(key) ||
-        (/^remote\..*\.promisor$/i.test(key) && !/^(?:false|no|off|0)$/i.test(value))) {
+        (/^remote\..*\.promisor$/i.test(key) && run(['config', '--type=bool', '--get-all', key]).trim().split('\n').includes('true'))) {
       throw fail('unsupported partial clone or promisor repository. Supply a complete local repository; this analysis does not access remotes or fetch missing objects.');
     }
     if (/^filter\..*\.(clean|smudge|process|required)$/i.test(key)) {

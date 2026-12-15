@@ -9,7 +9,7 @@ Investigate the requested repository with the Coding Agent's file, symbol and co
 
 Limit content searches to reviewed paths. Skip private files even when tracked by version control. Do not print configuration values.
 
-Inspect before choosing searches: list tracked/available files, find build/workspace metadata and launch configuration, identify project-owned modules and dependency/generated/vendor boundaries. Use `rg --files`, bounded `rg -n` searches, symbol navigation when available, and focused reads. Adapt to the actual languages and mechanisms. Follow imports, configuration loaders and registration call sites; do not read every file or limit coverage to familiar framework patterns.
+Inspect before choosing searches: list tracked/available files, find build/workspace metadata and launch configuration, identify project-owned modules and dependency/generated/vendor boundaries. Prefer file and symbol navigation. If needed, use trusted ripgrep with fixed options, a literal search pattern and reviewed paths after the option terminator. Do not interpolate evidence into shell commands. Adapt to the actual languages and mechanisms. Follow imports, configuration loaders and registration call sites; do not read every file or limit coverage to familiar framework patterns.
 
 Respect the requested entry scope. Unless restricted, include independently launched process/module/CLI entries as well as registered callbacks when their activation is evidenced. Internal bootstrap helpers are not additional entries without their own external activation.
 

@@ -26493,6 +26493,25 @@ function selectOutput({ mode, repositoryRoot, cwd = process.cwd(), documentWorks
 
 // src/skills/pflow-impact/scripts/git-changes.mjs
 init_define_PFLOW_VIEWER_ASSETS();
+
+// src/skills/pflow-impact/scripts/git-environment.mjs
+init_define_PFLOW_VIEWER_ASSETS();
+function gitEnvironment() {
+  const env = {
+    GIT_OPTIONAL_LOCKS: "0",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_PAGER: "cat",
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_ALLOW_PROTOCOL: "",
+    LC_ALL: "C"
+  };
+  for (const key2 of ["PATH", "HOME", "SystemRoot", "USERPROFILE", "TMPDIR", "TMP", "TEMP", "XDG_CONFIG_HOME"]) {
+    if (process.env[key2] !== void 0) env[key2] = process.env[key2];
+  }
+  return env;
+}
+
+// src/skills/pflow-impact/scripts/git-changes.mjs
 import { execFileSync } from "node:child_process";
 import { createHash as createHash3 } from "node:crypto";
 import { readFileSync as readFileSync6, lstatSync as lstatSync5, readlinkSync, realpathSync as realpathSync8 } from "node:fs";
@@ -26506,8 +26525,7 @@ function collectGitChanges({ repositoryRoot, baseline, scope, target } = {}) {
   if (scope === "commit" && !target) throw fail4("commit scope requires an explicit target commit.");
   if (scope === "working-tree" && target !== void 0) throw fail4("working-tree scope does not accept target.");
   const root2 = realpathSync8(resolve(repositoryRoot));
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key2]) => !key2.startsWith("GIT_")));
-  Object.assign(env, { GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", GIT_NO_LAZY_FETCH: "1" });
+  const env = gitEnvironment();
   const options = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat"];
   const run2 = (args) => {
     try {
@@ -26517,14 +26535,12 @@ function collectGitChanges({ repositoryRoot, baseline, scope, target } = {}) {
         maxBuffer: 128 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"]
       });
-    } catch (error) {
-      throw fail4(`Git could not read ${args[0]}. Check the repository and explicit commit references. ${String(error.stderr || "").trim()}`);
+    } catch {
+      throw fail4(`Git could not read ${args[0]}. Check the repository and explicit commit references.`);
     }
   };
-  for (const entry of run2(["config", "--null", "--list"]).split("\0")) {
-    const key2 = entry.split("\n", 1)[0];
-    const value = entry.slice(key2.length + 1);
-    if (/^extensions\.partialclone$/i.test(key2) || /^remote\..*\.promisor$/i.test(key2) && !/^(?:false|no|off|0)$/i.test(value)) {
+  for (const key2 of run2(["config", "--null", "--name-only", "--list"]).split("\0")) {
+    if (/^extensions\.partialclone$/i.test(key2) || /^remote\..*\.promisor$/i.test(key2) && run2(["config", "--type=bool", "--get-all", key2]).trim().split("\n").includes("true")) {
       throw fail4("unsupported partial clone or promisor repository. Supply a complete local repository; this analysis does not access remotes or fetch missing objects.");
     }
     if (/^filter\..*\.(clean|smudge|process|required)$/i.test(key2)) {
@@ -26776,7 +26792,7 @@ async function mergeDocument({ baseline, current, candidate }) {
     const files = ["current", "baseline", "candidate"].map((name) => path11.join(temporary, name));
     await Promise.all(files.map((file, index) => fs.writeFile(file, [current, baseline, candidate][index], { mode: 384 })));
     try {
-      const { stdout } = await run("git", ["merge-file", "--stdout", "--diff3", ...files], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+      const { stdout } = await run("git", ["merge-file", "--stdout", "--diff3", ...files], { cwd: temporary, env: gitEnvironment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
       return stdout;
     } catch (cause) {
       throw new Error("Document merge failed or has conflicting manual edits", { cause });
