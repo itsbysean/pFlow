@@ -227,3 +227,17 @@ test('prompt creation stages exact statements before writing the destination',as
  await stage.apply();
  assert.equal(readFileSync(path.join(f.bundle,'evidence/request.md'),'utf8'),request);
 });
+
+for(const name of ['index.md','flows/one.md'])test('approved full recovery restores missing '+name,async t=>{
+ const f=fixture(t);await create(f);
+ const file=path.join(f.bundle,name);
+ const expected=readFileSync(file);
+ rmSync(file);
+ await assert.rejects(()=>update(f),/full reanalysis/);
+ await assert.rejects(()=>recover(f,{docs:{}}),/supply replacement Markdown/);
+ assert.equal(existsSync(file),false);
+ const stage=await recover(f);
+ await stage.apply();
+ assert.deepEqual(readFileSync(file),expected);
+ assert.equal((await planLifecycle({bundleRoot:f.bundle,evidenceRoot:f.evidence})).mode,'unchanged');
+});
