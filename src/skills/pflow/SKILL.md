@@ -5,6 +5,8 @@ description: Generate evidence-backed Markdown, Diagram JSON and standalone offl
 
 # pFlow architecture and process documentation
 
+Before any search or read, restrict the scope to known project code and public documentation. Exclude environment files, credential stores, key material, deployment secrets and private configuration from searches, citations and source inventories. Never query the host environment or a secret manager. Follow configuration names and source-level bindings only. Stop at a sensitive or uncertain boundary and report the value as unresolved. If user input contains credentials, request a sanitized replacement before saving evidence. Never repeat the value in a diagnostic.
+
 Before writes, read [documentation lifecycle](references/lifecycle.md), detect existing bundles in the selected workspace and resolve create versus update intent. Ask only if the target or intent is ambiguous. Updates use the existing Snapshot and current evidence; preserve unrelated documentation.
 
 For a findings-only request, use the existing valid architecture bundle as context and follow [code potential issues](references/potential-bugs.md). Do not regenerate base documentation merely to add or review findings. Resolve a missing/invalid bundle or unclear target before dependent work.

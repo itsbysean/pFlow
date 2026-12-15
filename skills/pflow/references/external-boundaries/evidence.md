@@ -1,5 +1,7 @@
 # Invocation and configuration evidence
 
+Inspect only reviewed, non-sensitive source declarations. Stop at configuration keys. Do not load their values or copy defaults that can contain credentials.
+
 Follow the actual composition path: caller → owned wrapper → supplied client/factory → invoked API and active options. Use dependency/build metadata to establish the non-owned boundary, not as proof that a service is contacted. Search for wrapper callers and configuration loaders before expanding searches into unused environments or examples. Skip trivial formatting/utility calls unless they materially define an architectural boundary.
 
 ## HTTP
@@ -24,4 +26,4 @@ A significant SDK call can use library metadata, or other when the operation est
 
 Keep only options actually used by the significant invocation. Cite their loader, selected record, factory binding and call site as needed. Explain whether a value is literal, composed, defaulted, overridden or unresolved. Attributes do not have a confidence/status convention; omit unknown facts and state gaps in Markdown. Use descriptive namespaced keys that preserve the distinction between resolved values and configuration expressions; the model does not mandate a new key registry.
 
-Never copy credentials, tokens or current machine-specific deployment values. Preserve the relevant configuration key/expression instead. Do not cite nonexistent files as inspected evidence. If metadata changes under a counterfactual binding/configuration, reevaluate it rather than carrying over the prior destination.
+Never copy credentials, tokens or current machine-specific deployment values. Keep only the safe key name. Do not cite nonexistent files as inspected evidence. If metadata changes under a counterfactual binding/configuration, reevaluate it rather than carrying over the prior destination.
