@@ -2,6 +2,8 @@
 
 the Builder discovers and validates artifacts, processes Markdown and bounded snippets, then writes one self-contained architecture.html with the existing Viewer. The generated HTML needs no original input files, neighboring assets, runtime dependencies, web server or network connection. The source CLI uses this checkout and its development dependencies; the portable Skill below requires neither at runtime.
 
+Both the source builder and the installed Skill embed the [3D flow map](../viewer/README.md#3d-flow-map) in the HTML. No build flag, external library or network request is required. Use `expandFlowId` only for supported detail relationships. The viewer reads these links at display time. Rebuild existing HTML to pick up viewer changes.
+
 Use Node.js 24. In the pFlow source checkout, install development dependencies with `npm ci --ignore-scripts`. The source CLI can run from any working directory and does not need npm installation in the target repository.
 
 ```sh

@@ -53,3 +53,29 @@ test('homepage switches among four languages and copies the visible prompt and i
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
  assert.equal(await page.locator('#bugs-prompt-zh').isVisible(),true);
 });
+
+test('homepage demos offer node routes only for the nested example',async t=>{
+ const executablePath=[process.env.PFLOW_BROWSER_PATH,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean).find(existsSync);
+ const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({offline:true});
+ page.setDefaultTimeout(5000);
+ await page.goto(pathToFileURL(homepage).href+'#demos');
+ const previews=page.locator('.demo-preview-heading');
+ for(const language of languages){
+  await page.locator('[data-language="'+language+'"]').click();
+  assert.match(await previews.first().innerText(),/3D.*2 routes.*invalid/);
+  assert.match(await previews.last().innerText(),/2D/);
+ }
+ await page.locator('iframe[src*="/architecture/"]').scrollIntoViewIfNeeded();
+ const architecture=page.frameLocator('iframe[src*="/architecture/"]');
+ await architecture.locator('#open-map').click();
+ assert.equal(await architecture.locator('.map-sheet').count(),3);
+ await architecture.getByRole('button',{name:'2 routes for Input valid?'}).click();
+ await architecture.getByRole('button',{name:/invalid → Return invalid input/}).click();
+ assert.equal(await architecture.locator('.map-destination').innerText(),'Return invalid input');
+ const processDemo=page.frameLocator('iframe[src*="/process/"]');
+ await page.locator('iframe[src*="/process/"]').scrollIntoViewIfNeeded();
+ await processDemo.locator('.diagram-node').first().waitFor();
+ assert.ok(await processDemo.locator('#open-map').isHidden());
+});

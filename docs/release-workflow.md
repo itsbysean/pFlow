@@ -33,6 +33,20 @@ The Actions verifier sets `PFLOW_BROWSER_PATH` to Playwright's installed Chromiu
 
 Files are sorted, use fixed ZIP timestamps and preserve text bytes and executable metadata. Repeated local builds use identical ZIP bytes. Compression may differ between Python/zlib versions; cross-toolchain byte identity is not promised. Build and publish use the same verified artifact rather than rebuilding between jobs.
 
+## Refresh the offline demos
+
+After a Viewer change, run `npm run publish:skill` to regenerate the local distribution. Run these commands from the repository root with the trusted project runtime:
+
+```sh
+node skills/pflow/scripts/pflow.mjs build --input examples/a-sync --repository-root . --output website/demos/architecture/index.html
+demo_root=$(mktemp -d)
+cp -R test/fixtures/prompt-mode/deployment/bundle "$demo_root/architecture"
+node skills/pflow/scripts/pflow.mjs build --input "$demo_root/architecture" --repository-root "$demo_root" --output website/demos/process/index.html
+node --test test/skill-packaging.test.mjs test/release.test.mjs test/homepage-prompts.test.mjs
+```
+
+Verify that the architecture demo opens three layers and offers alternatives on **Input valid?**. The deployment demo has a single flow and no **3D** button. The extracted ZIP test covers a separate nested onboarding process offline. Publish the updated Skill before directing users to download a version with the new controls. Pages and the Skill release use separate workflows.
+
 ## Automation
 
 | Event | Workflow | Behavior |
