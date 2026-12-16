@@ -160,28 +160,46 @@
   <noscript><p class="noscript-note">Enable JavaScript to load the local sample preview. The layout and its reserved regions remain available.</p></noscript>
   <dialog id="flow-map" aria-labelledby="map-title">
     <header class="map-head">
-      <div><h2 id="map-title">3D flow map</h2><p>Simulated route · Drag or use arrow keys to rotate · Select a step to open in 2D</p></div>
-      <div class="map-camera">
-        <span id="map-view"></span>
-        <button id="map-pan" type="button" aria-pressed="false" title="Drag to pan instead of rotating">Pan</button>
-        <button id="map-out" type="button" aria-label="Zoom out of map">−</button>
-        <button id="map-in" type="button" aria-label="Zoom into map">+</button>
-        <button id="map-fit" type="button">Reset view</button>
+      <h2 id="map-title">3D<span> simulation</span></h2>
+      <div class="map-playback">
+        <button type="button" id="map-play" aria-label="Play" title="Play">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="play-symbol" d="M5 3L17 10 5 17Z"/><path class="pause-symbol" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>
+        </button>
+        <button type="button" id="map-options" aria-expanded="false" aria-controls="map-settings" aria-label="Playback options" title="Playback options">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
       </div>
-      <button id="map-close" type="button" autofocus>Close</button>
+      <button type="button" id="map-next" aria-label="Next step" title="Next step">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L14 10 3 17ZM14 3h2v14h-2z"/></svg>
+      </button>
+      <output id="map-progress" aria-live="polite"></output>
+      <button id="map-route" type="button" aria-expanded="false" aria-controls="map-choices">Route</button>
+      <button id="map-view" type="button" aria-expanded="false" aria-controls="map-camera">View</button>
+      <button id="map-close" type="button" aria-label="Close" title="Close" autofocus>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <div class="map-panel" id="map-settings" hidden>
+        <button type="button" id="map-reset">Restart</button>
+        <fieldset><legend>Playback speed</legend>
+          <label><input type="radio" name="map-speed" value="0.5">0.5×</label>
+          <label><input type="radio" name="map-speed" value="1" checked>1×</label>
+          <label><input type="radio" name="map-speed" value="2">2×</label>
+        </fieldset>
+      </div>
+      <div class="map-panel" id="map-choices" hidden></div>
+      <div class="map-panel" id="map-camera" hidden>
+        <div class="map-tools">
+          <button id="map-pan" type="button" aria-pressed="false" title="Drag to pan instead of rotating">Pan</button>
+          <button id="map-out" type="button" aria-label="Zoom out of map">−</button>
+          <button id="map-in" type="button" aria-label="Zoom into map">+</button>
+          <button id="map-fit" type="button">Reset view</button>
+        </div>
+        <p>Drag or use arrow keys to rotate. Select a step to open it in 2D.</p>
+      </div>
     </header>
-    <div id="map-choices"></div>
+    <div id="map-notice" role="status" hidden></div>
     <div id="map-window" tabindex="0" aria-label="Flow layers">
       <div id="map-scene"><div id="map-world"></div></div>
-    </div>
-    <div class="map-controls">
-      <button type="button" id="map-reset">Restart</button>
-      <button type="button" id="map-play">Play</button>
-      <button type="button" id="map-next">Next</button>
-      <select id="map-speed" aria-label="Playback speed">
-        <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
-      </select>
-      <output id="map-progress" aria-live="polite"></output>
     </div>
   </dialog>
 </body>

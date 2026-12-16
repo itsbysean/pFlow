@@ -1354,22 +1354,30 @@ test('3D map rotates the nested route, plays branches and returns to the origina
   const depths = await page.locator('.map-sheet').evaluateAll(items =>
     items.map(item => new DOMMatrix(getComputedStyle(item).transform).m43));
   assert.equal(new Set(depths).size, 3);
-  const angle = await page.locator('#map-view').innerText();
+  const orientation = () => page.locator('#map-world').evaluate(el => el.style.transform);
+  const initial = await orientation();
   await page.locator('#map-window').press('ArrowLeft');
-  assert.notEqual(await page.locator('#map-view').innerText(), angle);
+  assert.notEqual(await orientation(), initial);
+  await page.click('#map-view');
   await page.click('#map-fit');
-  assert.equal(await page.locator('#map-view').innerText(), angle);
-  await page.locator('#map-choices select').first().selectOption({label: 'invalid'});
+  assert.equal(await orientation(), initial);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#flow-map').isVisible());
+  assert.ok(await page.locator('#map-choices').isHidden());
+  await page.click('#map-route');
+  const choices = page.locator('#map-choices');
+  await choices.getByLabel('invalid', {exact:true}).check();
   assert.equal(await cards.count(), 9);
   assert.equal(await cards.nth(6).innerText(), 'Return invalid input');
-  await page.locator('#map-choices select').first().selectOption({label: 'valid'});
-  await page.locator('#map-choices select').last().selectOption({index:1});
+  await choices.getByLabel('valid', {exact:true}).check();
+  await choices.getByLabel('Propagate request exception').check();
   assert.deepEqual((await cards.allTextContents()).slice(-3),
     ['Propagate request exception', 'Propagate exception', 'Propagate exception']);
   await page.click('#map-play');
   await page.waitForFunction(() => document.querySelector('.map-pulse').style.visibility === 'visible');
   await page.click('#map-play');
-  assert.equal(await page.locator('#map-play').innerText(), 'Play');
+  assert.equal(await page.locator('#map-play').getAttribute('aria-label'), 'Play');
+  await page.click('#map-options');
   await page.click('#map-reset');
   await page.click('#map-next');
   assert.equal(await page.locator('.map-step[aria-current]').innerText(), 'Invoke refresh component');
@@ -1401,4 +1409,23 @@ test('3D route keeps single-step returns separate and stops at loops or unknown 
   assert.match(plan().stop, /Loop/);
   child.nodes[0].expandFlowId = 'p';
   assert.match(plan().stop, /Recursive/);
+});
+
+test('3D controls stay on one line and route options wrap on narrow screens', async t => {
+  const page = await open(t, 320);
+  await page.click('#open-map');
+  const bar = page.locator('.map-head');
+  assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 60));
+  await page.click('#map-route');
+  const choices = page.locator('#map-choices');
+  await choices.locator('label').last().evaluate(el => el.append('very-long-option'.repeat(12)));
+  assert.ok(await choices.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.keyboard.press('Escape');
+  assert.ok(await choices.isHidden());
+  assert.ok(await page.locator('#map-route').evaluate(el => el === document.activeElement));
+  await page.click('#map-options');
+  await page.getByLabel('2×', {exact:true}).check();
+  await page.click('#map-view');
+  assert.ok(await page.locator('#map-settings').isHidden());
+  assert.ok(await page.locator('#map-camera').isVisible());
 });

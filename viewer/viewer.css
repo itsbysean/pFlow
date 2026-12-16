@@ -582,20 +582,59 @@ summary::marker { color: var(--muted); }
 }
 #flow-map[open] { display: flex; flex-direction: column; }
 #flow-map::backdrop { background: rgb(12 31 31 / 55%); }
-.map-head, .map-controls, #map-choices {
-  display: flex; align-items: center; gap: 10px; padding: 14px 22px;
+.map-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  z-index: 1;
 }
-.map-head { justify-content: space-between; }
-.map-head h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
-.map-head p { margin: 2px 0 0; color: var(--muted); }
-#flow-map :is(button,select) {
+.map-head h2 { margin: 0 12px 0 0; font-size: 17px; letter-spacing: -.03em; }
+#flow-map button {
   border: 1px solid var(--line-strong); border-radius: 10px; min-height: 34px; padding: 5px 12px;
 }
-#flow-map :is(button,select):not(#map-play,.map-step,.map-layer) { background: var(--surface); }
-#map-choices { flex-wrap: wrap; padding-top: 0; max-height: 16vh; overflow: auto; }
-#map-choices:empty { display: none; }
-#map-choices label { display: flex; gap: 8px; align-items: center; font-weight: 600; overflow-wrap: anywhere; }
-#map-choices select { max-width: min(42vw, 195px); font-weight: 400; }
+#flow-map .map-head button {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; padding: 6px 10px; background: transparent; font-weight: 600;
+}
+#flow-map .map-head button:is(:hover,[aria-expanded="true"],[aria-pressed="true"]) {
+  background: var(--blue-soft); color: var(--blue); outline: none;
+}
+.map-head svg { width: 18px; height: 18px; fill: currentColor; }
+.map-playback { display: flex; border-radius: 10px; background: var(--text); }
+#flow-map .map-playback > button { color: var(--surface); }
+#flow-map .map-playback > button:is(:hover,[aria-expanded="true"]) {
+  color: var(--surface); background: color-mix(in srgb, var(--surface) 18%, transparent);
+}
+#flow-map #map-options { padding-inline: 5px; border-left: 1px solid var(--muted); border-radius: 0 10px 10px 0; }
+#map-options svg { width: 14px; }
+#map-play[aria-label="Pause"] .play-symbol, #map-play[aria-label="Play"] .pause-symbol { display: none; }
+#map-progress { margin-right: auto; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.map-panel {
+  position: absolute; right: 12px; top: calc(100% - 3px);
+  width: min(310px, 100% - 24px); max-height: min(52dvh, 420px);
+  overflow: auto; overscroll-behavior: contain; padding: 14px;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 15px;
+  box-shadow: 0 8px 28px rgb(var(--cast) / 16%);
+}
+#map-settings { left: min(140px, 10vw); width: min(204px, 85%); }
+.map-panel fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.map-panel fieldset:not(:first-child) { margin-top: 14px; }
+.map-panel legend { padding: 0 6px 6px; font-weight: 700; overflow-wrap: anywhere; }
+.map-panel label {
+  display: flex; align-items: center; gap: 10px; padding: 8px;
+  border-radius: 8px; cursor: pointer; overflow-wrap: anywhere;
+}
+.map-panel label:hover { background: var(--surface-soft); }
+.map-panel label:has(:checked) { background: var(--blue-soft); color: var(--blue); }
+.map-panel label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
+.map-panel input:focus-visible { outline: none; }
+.map-panel input { margin: 0; flex: none; accent-color: var(--blue); }
+.map-tools { display: flex; justify-content: space-between; }
+#map-camera p { margin: 10px 6px 0; color: var(--muted); }
+#map-notice { padding: 0 16px 10px; color: var(--muted); }
 #map-window {
   background: radial-gradient(var(--grid-dot) .85px, transparent 1px) 0 0 / 16px 16px, var(--canvas);
   overflow: auto; min-height: 120px; scroll-padding: 24px; border-block: 1px solid var(--line);
@@ -605,9 +644,6 @@ summary::marker { color: var(--muted); }
 #map-window:active { cursor: grabbing; }
 #map-scene { position: relative; perspective: 3000px; }
 #map-world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
-.map-camera { display: flex; align-items: center; gap: 5px; margin-left: auto; }
-#map-pan[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--blue); }
-#map-view { font: 12px var(--mono); color: var(--muted); margin-right: 8px; }
 .map-sheet {
   position: absolute; height: 156px; border-radius: 18px; border: 2px solid var(--line-strong);
   background: var(--surface); box-shadow: 0 7px var(--line-strong), 0 20px 24px rgb(var(--cast) / 14%);
@@ -637,7 +673,7 @@ summary::marker { color: var(--muted); }
   border-color: var(--text);
 }
 .map-step[aria-current]::before { color: inherit; }
-#flow-map button:not(:disabled):hover { outline: 2px solid var(--blue); outline-offset: 1px; }
+#map-world button:not(:disabled):hover { outline: 2px solid var(--blue); outline-offset: 1px; }
 .map-wire {
   position: absolute; height: 6px; transform-origin: 0 50%; color: var(--wire); background: var(--wire);
   pointer-events: none;
@@ -656,16 +692,15 @@ summary::marker { color: var(--muted); }
   position: absolute; width: 16px; height: 16px; top: -5px; margin-left: -8px;
   background: var(--route); border-radius: 50%; box-shadow: 0 0 0 4px var(--surface);
 }
-.map-controls { flex-wrap: wrap; }
-#map-progress { color: var(--body); font-weight: 600; overflow-wrap: anywhere; }
 :root[data-theme="dark"] #flow-map { --route: #fff; --wire: #aaa; }
-@media (max-width: 640px) {
-  .map-head, .map-controls, #map-choices { padding: 8px; gap: 5px; }
-  #flow-map :is(button,select) { padding-inline: 8px; }
-  .map-head { flex-wrap: wrap; }
-  .map-camera { order: 3; flex: 1 0 100%; margin-left: 0; }
-  .map-head > div:first-child { flex: 1; }
-  #map-view { margin-right: auto; }
-  #map-window { height: min(45vh, 385px); }
-  .map-head p, #map-progress { font-size: 11px; }
+@media (max-width: 600px) {
+  .map-head { padding: 8px; gap: 2px; }
+  .map-head h2 { margin-right: 5px; font-size: 15px; }
+  #flow-map .map-head button { padding-inline: 7px; }
+}
+@media (max-width: 460px) {
+  .map-head h2 span { position: absolute; clip-path: inset(50%); }
+  #flow-map .map-head button { padding-inline: 5px; }
+  .map-head { padding-inline: 5px; }
+  #map-progress { font-size: 11px; }
 }
