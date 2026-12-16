@@ -86,12 +86,11 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   const dialog = get('flow-map'), world = get('map-world'), viewport = get('map-window');
   const choices = new Map();
   let expanded;
-  const panelFor = control => get(control.getAttribute('aria-controls'));
   function collapse(restoreFocus = false) {
     if (!expanded) return;
     const control = expanded;
     expanded = undefined;
-    panelFor(control).hidden = true;
+    routes.hidden = true;
     control.setAttribute('aria-expanded', 'false');
     if (restoreFocus) control.focus();
   }
@@ -112,19 +111,17 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     collapse();
     if (wasOpen) return;
     expanded = control;
-    const panel = panelFor(control);
-    if (fork) renderChoices(fork);
-    panel.hidden = false;
+    renderChoices(fork);
+    routes.hidden = false;
     control.setAttribute('aria-expanded', 'true');
     positionRoutes();
-    const selected = panel.querySelector('[aria-pressed="true"]') || panel.querySelector('button');
+    const selected = routes.querySelector('[aria-pressed="true"]') || routes.querySelector('button');
     selected?.focus({preventScroll:true});
-    if (fork) selected.scrollIntoView({block:'nearest'});
+    selected.scrollIntoView({block:'nearest'});
   }
-  get('map-view').onclick = () => toggle(get('map-view'));
   viewport.onscroll = positionRoutes;
   dialog.onpointerdown = dialog.onfocusin = event => {
-    if (expanded && !panelFor(expanded).contains(event.target) && !expanded.contains(event.target)) collapse();
+    if (expanded && !routes.contains(event.target) && !expanded.contains(event.target)) collapse();
   };
   dialog.onkeydown = event => {
     if (expanded && event.key === 'Escape') {
@@ -152,7 +149,6 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   }
   function resetView() {
     pitch = 44; yaw = -6; zoom = 1;
-    get('map-pan').setAttribute('aria-pressed', 'false');
     camera();
     viewport.scrollTo((scene.clientWidth-viewport.clientWidth)/2, (scene.clientHeight-viewport.clientHeight)/2);
   }
@@ -168,15 +164,18 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     viewport.scrollTo((viewport.scrollLeft + viewport.clientWidth/2)*zoom/old - viewport.clientWidth/2,
       (viewport.scrollTop + viewport.clientHeight/2)*zoom/old - viewport.clientHeight/2);
   }
-  const pan = get('map-pan');
-  pan.onclick = () => pan.setAttribute('aria-pressed', String(pan.getAttribute('aria-pressed') !== 'true'));
   get('map-fit').onclick = resetView;
   get('map-in').onclick = () => magnify(1.2);
   get('map-out').onclick = () => magnify(1/1.2);
   viewport.onpointerdown = event => {
+    if (event.pointerType === 'touch' && !event.isPrimary && drag) {
+      drag.pan = true;
+      suppressClick = true;
+      return;
+    }
     if (event.button || !event.isPrimary) return;
     suppressClick = false;
-    drag = { x:event.clientX, y:event.clientY, id:event.pointerId, pan:event.shiftKey || pan.getAttribute('aria-pressed') === 'true' };
+    drag = { x:event.clientX, y:event.clientY, id:event.pointerId, pan:event.shiftKey };
   };
   viewport.onpointermove = event => {
     if (!drag || drag.id !== event.pointerId || !event.buttons) return;
@@ -188,7 +187,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     else orbit(dx*.28, -dy*.28);
     drag.x = event.clientX; drag.y = event.clientY;
   };
-  viewport.onpointerup = viewport.onpointercancel = () => { drag = undefined; };
+  viewport.onpointerup = viewport.onpointercancel = event => { if (drag?.id === event.pointerId) drag = undefined; };
   viewport.onkeydown = event => {
     const delta = {ArrowLeft:[-5,0], ArrowRight:[5,0], ArrowUp:[0,5], ArrowDown:[0,-5]}[event.key];
     if (delta && !event.shiftKey) { event.preventDefault(); orbit(...delta); }

@@ -1367,10 +1367,17 @@ test('3D map rotates the nested route, shows branches and returns to the origina
   const initial = await orientation();
   await page.locator('#map-window').press('ArrowLeft');
   assert.notEqual(await orientation(), initial);
-  await page.click('#map-view');
   await page.click('#map-fit');
   assert.equal(await orientation(), initial);
-  await page.keyboard.press('Escape');
+  const scale = () => page.locator('#map-world').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m11);
+  const base = await scale();
+  await page.click('#map-out');
+  assert.ok(await scale() < base);
+  await page.click('#map-in');
+  await page.click('#map-in');
+  assert.ok(await scale() > base);
+  await page.click('#map-fit');
+  assert.equal(await orientation(), initial);
   assert.ok(await page.locator('#flow-map').isVisible());
   assert.ok(await page.locator('#map-choices').isHidden());
   await page.getByRole('button', {name: '2 routes for Input valid?'}).click();
@@ -1440,8 +1447,8 @@ test('3D controls stay on one line and route options wrap on narrow screens', as
   await page.keyboard.press('Escape');
   assert.ok(await choices.isHidden());
   assert.ok(await page.locator('.map-picker').first().evaluate(el => el === document.activeElement));
-  await page.click('#map-view');
-  assert.ok(await page.locator('#map-camera').isVisible());
+  assert.deepEqual(await bar.locator('button').evaluateAll(items => items.map(el => el.id)),
+    ['map-out', 'map-in', 'map-fit', 'map-close']);
 });
 
 test('a 12-way branch shows only its own scrollable choices and applies the last one', async t => {

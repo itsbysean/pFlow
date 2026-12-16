@@ -598,7 +598,7 @@ summary::marker { color: var(--muted); }
   display: inline-flex; align-items: center; justify-content: center;
   border: 0; padding: 6px 10px; background: transparent; font-weight: 600;
 }
-#flow-map .map-head button:is(:hover,[aria-expanded="true"],[aria-pressed="true"]) {
+#flow-map .map-head button:hover {
   background: var(--blue-soft); color: var(--blue); outline: none;
 }
 .map-head svg { width: 18px; height: 18px; fill: currentColor; }
@@ -634,8 +634,8 @@ summary::marker { color: var(--muted); }
 #map-choices button[aria-pressed="true"]::after { content: "✓"; }
 .map-panel fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
 .map-panel legend { padding: 0 6px 6px; font-weight: 700; overflow-wrap: anywhere; }
-.map-tools { display: flex; justify-content: space-between; }
-#map-camera p { margin: 10px 6px 0; color: var(--muted); }
+#flow-map .map-head :is(#map-in, #map-out) { min-width: 34px; font-size: 20px; line-height: 1; }
+#map-close { margin-left: 4px; }
 #map-notice { padding: 0 16px 10px; color: var(--muted); }
 #map-window {
   background: radial-gradient(var(--grid-dot) .85px, transparent 1px) 0 0 / 16px 16px, var(--canvas);

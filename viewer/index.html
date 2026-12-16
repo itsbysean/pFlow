@@ -161,23 +161,16 @@
   <dialog id="flow-map" aria-labelledby="map-title">
     <header class="map-head">
       <h2 id="map-title">3D flow map</h2>
-      <button id="map-view" type="button" aria-expanded="false" aria-controls="map-camera">View</button>
+      <button id="map-out" type="button" aria-label="Zoom out of map" title="Zoom out">−</button>
+      <button id="map-in" type="button" aria-label="Zoom into map" title="Zoom in">+</button>
+      <button id="map-fit" type="button" title="Reset zoom, rotation and position">Reset</button>
       <button id="map-close" type="button" aria-label="Close" title="Close" autofocus>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       </button>
-      <div class="map-panel" id="map-camera" hidden>
-        <div class="map-tools">
-          <button id="map-pan" type="button" aria-pressed="false" title="Drag to pan instead of rotating">Pan</button>
-          <button id="map-out" type="button" aria-label="Zoom out of map">−</button>
-          <button id="map-in" type="button" aria-label="Zoom into map">+</button>
-          <button id="map-fit" type="button">Reset view</button>
-        </div>
-        <p>Drag or use arrow keys to rotate. Select a step to open it in 2D.</p>
-      </div>
     </header>
     <div class="map-panel" id="map-choices" hidden></div>
     <div id="map-notice" role="status" hidden></div>
-    <div id="map-window" tabindex="0" aria-label="Flow layers">
+    <div id="map-window" tabindex="0" aria-label="Flow layers" title="Drag to rotate. Shift-drag or drag with two fingers to pan.">
       <div id="map-scene"><div id="map-world"></div></div>
     </div>
   </dialog>
