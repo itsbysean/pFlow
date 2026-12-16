@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 510" fill="none">
+  <defs>
+    <filter id="lift" x="-35%" y="-40%" width="180%" height="200%">
+      <feDropShadow dx="3" dy="5" stdDeviation="1" flood-color="#533717" flood-opacity=".22"/>
+      <feDropShadow dx="6" dy="12" stdDeviation="8" flood-color="#68402d" flood-opacity=".19"/>
+    </filter>
+    <filter id="edge" x="-30%" y="-35%" width="180%" height="200%">
+      <feDropShadow dx="1" dy="3" stdDeviation="1.5" flood-color="#492d1a" flood-opacity=".26"/>
+    </filter>
+    <filter id="fibre" x="0" y="0" width="100%" height="100%">
+      <feTurbulence baseFrequency=".63" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="multiply"/>
+    </filter>
+    <linearGradient id="page">
+      <stop stop-color="#fffdfa"/><stop offset=".43" stop-color="#fff5db"/>
+      <stop offset=".5" stop-color="#ddc6a2"/><stop offset=".57" stop-color="#fffae9"/><stop offset="1" stop-color="#fffdf3"/>
+    </linearGradient>
+    <path id="spread" d="M48 382 139 230Q244 201 329 261Q410 207 523 229L616 382Q443 352 330 424Q211 358 48 382Z"/>
+    <g id="leaf">
+      <path d="M0 0Q-54-54-8-126Q42-80 0 0" fill="currentColor"/>
+      <path d="M0 0Q-54-54-8-126Z" fill="#fff" opacity=".26"/>
+      <path d="M0 0-8-126" stroke="#fff" opacity=".4" stroke-width="2"/>
+    </g>
+    <g id="sprig" filter="url(#edge)">
+      <use href="#leaf" transform="rotate(-50) scale(.83)" color="#438576"/>
+      <use href="#leaf" transform="rotate(-14) scale(1.13)" color="#266259"/>
+      <use href="#leaf" transform="rotate(23) scale(.81)" color="#8cc9ae"/>
+      <use href="#leaf" transform="rotate(-70) scale(.59)" color="#a4d4c5"/>
+    </g>
+    <path id="cloud" d="M0 0A23 23 0 0 1 22-25A37 37 0 0 1 92-23A26 26 0 0 1 123 0Z" fill="#fffefa" stroke="#eee5d0" stroke-width="1.5"/>
+    <path id="spark" d="M0-21Q3-3 17 0Q3 2 0 21Q-3 3-17 0Q-3-2 0-21" fill="currentColor"/>
+  </defs>
+  <!-- The sky and the paper flight path -->
+  <g filter="url(#lift)">
+    <circle cx="210" cy="136" r="77" fill="#e99e32"/>
+    <circle cx="208" cy="132" r="76" fill="#ffcd53"/>
+    <use href="#cloud" x="72" y="147"/>
+    <use href="#cloud" transform="translate(491 193) scale(.93)"/>
+  </g>
+  <path d="M222 166C245 112 374 74 355 42C339 16 287 81 386 85Q424 87 465 64" stroke="#33645d" stroke-width="3.4" stroke-dasharray="6 10" stroke-linecap="round"/>
+  <g filter="url(#lift)">
+    <path d="m416 55 177-34-88 110-23-42-33 19 4-34Z" fill="#ce3066"/>
+    <path d="m414 52 179-31-139 54Z" fill="#ff8bac"/>
+    <path d="m454 75 139-54-121 61-23 26Z" fill="#ed416f"/>
+    <path d="m472 82 121-61-88 106Z" fill="#ff5787"/>
+    <path d="M414 52 593 21 472 82" stroke="#ffc7cf" stroke-width="2"/>
+  </g>
+  <use href="#spark" x="82" y="212" color="#f77b51"/>
+  <use href="#spark" x="598" y="110" color="#edac31"/>
+  <use href="#spark" transform="translate(116 61) scale(.68)" color="#8872c0"/>
+  <!-- Bound cover, stepped leaves and a satin paper bookmark -->
+  <g filter="url(#lift)">
+    <path d="m26 401 103-172q115-27 200 33 85-58 208-35l99 175q5 16-10 16-167-18-271 46-27 17-54-1-107-58-265-45-14 0-10-17" fill="#123735"/>
+    <path d="m26 401 103-177q115-27 200 33 85-58 208-35l99 180q-166-24-289 48-18 12-39-1-106-61-282-48" fill="#35736a"/>
+    <use href="#spread" y="23" fill="#d3b897"/>
+    <use href="#spread" y="18" fill="#fff4da"/>
+    <use href="#spread" y="14" fill="#dbbf9d"/>
+    <path d="m439 386 47-7 25 76-27-6-17 23Z" fill="#eb4671"/>
+    <use href="#spread" y="10" fill="#fffae9"/>
+    <use href="#spread" y="6" fill="#e2cead"/>
+    <use href="#spread" fill="url(#page)" stroke="#fffcf3" stroke-width="3"/>
+  </g>
+  <path d="M114 353Q234 338 308 388M382 371Q450 337 545 348M393 378Q437 356 495 356" stroke="#d4b891" opacity=".58" stroke-width="4" stroke-linecap="round"/>
+  <use href="#sprig" transform="translate(151 328) rotate(-9)"/>
+  <use href="#sprig" transform="translate(519 326) scale(-1 1) rotate(-15)"/>
+  <!-- Pop-up diagram -->
+  <g filter="url(#lift)">
+    <rect x="191" y="125" width="293" height="218" rx="21" fill="#775f9d"/>
+    <rect x="187" y="120" width="293" height="218" rx="21" fill="#b8a4ed" stroke="#dfd3fc" stroke-width="3"/>
+    <rect x="199" y="162" width="269" height="164" rx="12" fill="#fffdf6"/>
+    <g fill="#523f6c"><circle cx="212" cy="142" r="5"/><circle cx="229" cy="142" r="5"/><circle cx="246" cy="142" r="5"/></g>
+    <path d="M333 224v23m-70 25v-12q0-13 13-13h114q13 0 13 13v12" stroke="#224d48" stroke-width="6"/>
+    <g filter="url(#edge)" stroke-width="2">
+      <rect x="280" y="181" width="106" height="43" rx="11" fill="#24514b" stroke="#477c73"/>
+      <rect x="222" y="269" width="82" height="38" rx="10" fill="#ff7199" stroke="#ff9db9"/>
+      <rect x="362" y="269" width="82" height="38" rx="10" fill="#ffcb58" stroke="#ffdf89"/>
+    </g>
+    <g stroke-linecap="round" stroke-width="6">
+      <path d="M307 203h52" stroke="#f6fffb"/>
+      <path d="M246 288h34m105 0h36" stroke="#483b38"/>
+    </g>
+  </g>
+  <g transform="translate(94 244) rotate(-11)" filter="url(#lift)">
+    <rect y="5" width="116" height="100" rx="17" fill="#d36943"/>
+    <rect width="116" height="100" rx="17" fill="#ffaf80" stroke="#ffd2b8" stroke-width="3"/>
+    <path d="m35 35-16 15 16 14m46-29 16 15-16 14M65 27 51 74" stroke="#273d39" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(463 222) rotate(12)" filter="url(#lift)">
+    <path d="M0 0H70L104 34V125H0Z" fill="#599981" transform="translate(1 5)"/>
+    <path d="M0 0H70L104 34V125H0Z" fill="#a4d4c5" stroke="#d2f4e5" stroke-width="3"/>
+    <path d="M70 0V34H104Z" fill="#ebffef" filter="url(#edge)"/>
+    <path d="M20 35h24m-24 22h63M20 76h63M20 95h39" stroke="#265349" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <use href="#spark" x="246" y="337" color="#eea421"/>
+  <use href="#spark" transform="translate(575 365) scale(.64)" color="#ed597a"/>
+  <path d="M54 369Q293 364 330 429Q389 374 606 371" stroke="#a7773b" opacity=".12" stroke-width="2"/>
+  <g opacity=".105" filter="url(#fibre)">
+    <use href="#spread" fill="white"/>
+    <rect x="188" y="122" width="291" height="216" rx="22" fill="white"/>
+    <circle cx="208" cy="132" r="75" fill="white"/>
+    <path d="m416 52 177-31-88 106-33-45-23 26 5-33Z" fill="white"/>
+  </g>
+</svg>
