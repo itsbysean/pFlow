@@ -95,19 +95,34 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     control.setAttribute('aria-expanded', 'false');
     if (restoreFocus) control.focus();
   }
-  for (const control of dialog.querySelectorAll('.map-head [aria-controls]')) {
-    const panel = panelFor(control);
-    control.after(panel);
-    control.onclick = () => {
-      const wasOpen = expanded === control;
-      collapse();
-      if (wasOpen) return;
-      expanded = control;
-      panel.hidden = false;
-      control.setAttribute('aria-expanded', 'true');
-      panel.querySelector('input:checked,button')?.focus({preventScroll:true});
-    };
+  const routes = get('map-choices');
+  function positionRoutes() {
+    if (routes.hidden || !expanded) return;
+    const rect = expanded.parentElement.getBoundingClientRect();
+    const bounds = dialog.getBoundingClientRect();
+    const left = rect.left - bounds.left + (rect.width - routes.offsetWidth) / 2;
+    const below = rect.bottom - bounds.top + 8;
+    const top = below + routes.offsetHeight <= dialog.clientHeight - 8
+      ? below : rect.top - bounds.top - routes.offsetHeight - 8;
+    routes.style.left = clamp(left, 8, dialog.clientWidth - routes.offsetWidth - 8) + 'px';
+    routes.style.top = clamp(top, 8, dialog.clientHeight - routes.offsetHeight - 8) + 'px';
   }
+  function toggle(control, fork) {
+    const wasOpen = expanded === control;
+    collapse();
+    if (wasOpen) return;
+    expanded = control;
+    const panel = panelFor(control);
+    if (fork) renderChoices(fork);
+    panel.hidden = false;
+    control.setAttribute('aria-expanded', 'true');
+    positionRoutes();
+    const selected = panel.querySelector('[aria-pressed="true"]') || panel.querySelector('button');
+    selected?.focus({preventScroll:true});
+    if (fork) selected.scrollIntoView({block:'nearest'});
+  }
+  get('map-view').onclick = () => toggle(get('map-view'));
+  viewport.onscroll = positionRoutes;
   dialog.onpointerdown = dialog.onfocusin = event => {
     if (expanded && !panelFor(expanded).contains(event.target) && !expanded.contains(event.target)) collapse();
   };
@@ -133,6 +148,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     scene.style.perspective = Math.max(3000, (depth + width) * factor * 2) + 'px';
     world.style.transform = 'scale3d(' + [factor,factor,factor] + ') rotateX(' + pitch +
       'deg) rotateY(' + yaw + 'deg) rotateZ(-4deg)';
+    positionRoutes();
   }
   function resetView() {
     pitch = 44; yaw = -6; zoom = 1;
@@ -196,45 +212,55 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     };
     return control;
   }
-  function renderChoices(plan) {
-    const bar = get('map-choices');
-    get('map-route').hidden = !plan.forks.length;
-    bar.replaceChildren();
-    const heading = document.createElement('strong');
-    heading.textContent = 'Choose the next step';
-    bar.append(heading);
-    for (const fork of plan.forks) {
-      const { key, node, edge, edges, nodes, source } = fork;
-      const group = document.createElement('fieldset');
-      const legend = document.createElement('legend');
-      legend.textContent = 'Step ' + (source + 1) + ' · ' + node.label;
-      group.append(legend);
-      for (const option of edges) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        const destination = nodes.get(option.to)?.label || option.kind;
-        button.textContent = option.label && option.label !== destination
-          ? option.label + ' → ' + destination : destination;
-        button.setAttribute('aria-pressed', String(option === edge));
-        button.onclick = () => {
-          collapse(true);
-          choices.set(key, option.id);
-          render(fork);
-        };
-        group.append(button);
-      }
-      bar.append(group);
+  function renderChoices(fork) {
+    const { key, node, edge, edges, nodes, source } = fork;
+    const group = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = 'Step ' + (source + 1) + ' · ' + node.label;
+    group.append(legend);
+    for (const option of edges) {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      const destination = nodes.get(option.to)?.label || option.kind;
+      choice.textContent = option.label && option.label !== destination
+        ? option.label + ' → ' + destination : destination;
+      choice.setAttribute('aria-pressed', String(option === edge));
+      choice.onclick = () => {
+        collapse();
+        choices.set(key, option.id);
+        render(fork);
+      };
+      group.append(choice);
     }
+    routes.replaceChildren(group);
+    routes.scrollTop = 0;
+  }
+  function attachPicker(card, fork) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'map-fork';
+    wrapper.style.transform = card.style.transform;
+    card.style.transform = '';
+    const picker = document.createElement('button');
+    picker.type = 'button';
+    picker.className = 'map-picker';
+    picker.textContent = fork.edges.length + ' routes';
+    picker.setAttribute('aria-label', picker.textContent + ' for ' + fork.node.label);
+    picker.setAttribute('aria-controls', 'map-choices');
+    picker.setAttribute('aria-expanded', 'false');
+    picker.onclick = event => {
+      if (!suppressClick || !event.detail) toggle(picker, fork);
+    };
+    card.replaceWith(wrapper);
+    wrapper.append(card, picker);
+  }
+  function render(fork) {
+    const plan = globalThis.pFlow.planFlowMap(architecture, state, choices);
     const notice = get('map-notice');
     notice.textContent = [
       !plan.layers.some(layer => layer.current) && 'Your 2D flow is outside this route.',
       plan.stop && 'Stops at: ' + plan.stop,
     ].filter(Boolean).join(' ');
     notice.hidden = !notice.textContent;
-  }
-  function render(fork) {
-    const plan = globalThis.pFlow.planFlowMap(architecture, state, choices);
-    renderChoices(plan);
     world.replaceChildren();
     const { layers, steps } = plan;
     if (!steps.length) return;
@@ -269,6 +295,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       if (dz) wire.style.transform += ' rotateY('+Math.atan2(-vertical, dx)+'rad) rotateX(90deg)';
       return card;
     });
+    for (const branch of plan.forks) attachPicker(cards[branch.source], branch);
     if (fork) {
       // The prefix through this call site is unchanged, even when later forks disappear.
       camera();
@@ -276,6 +303,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       const source = cards[fork.source];
       source.scrollIntoView({block:'center', inline:'center'});
       source.classList.add('map-branch-source');
+      source.parentElement.querySelector('.map-picker')?.focus({preventScroll:true});
       return;
     }
     resetView();

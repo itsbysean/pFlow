@@ -1373,8 +1373,10 @@ test('3D map rotates the nested route, shows branches and returns to the origina
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('#flow-map').isVisible());
   assert.ok(await page.locator('#map-choices').isHidden());
-  await page.click('#map-route');
+  await page.getByRole('button', {name: '2 routes for Input valid?'}).click();
   const choices = page.locator('#map-choices');
+  assert.equal(await choices.locator('button').count(), 2);
+  assert.equal(await page.locator('#map-route').count(), 0);
   await choices.getByRole('button', {name:/invalid → Return invalid input/}).click();
   assert.ok(await choices.isHidden());
   const origin = page.locator('.map-branch-source');
@@ -1383,11 +1385,12 @@ test('3D map rotates the nested route, shows branches and returns to the origina
   assert.equal(await page.locator('.map-step.map-destination').innerText(), 'Return invalid input');
   await origin.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   assert.equal(await origin.evaluate(el => el.getAnimations().length), 0);
+  assert.equal(await page.getByRole('button', {name:'2 routes for Fetch state'}).count(), 0);
   assert.equal(await cards.count(), 9);
   assert.equal(await cards.nth(6).innerText(), 'Return invalid input');
-  await page.click('#map-route');
+  await page.getByRole('button', {name: '2 routes for Input valid?'}).click();
   await choices.getByRole('button', {name:/^valid → Fetch state/}).click();
-  await page.click('#map-route');
+  await page.getByRole('button', {name: '2 routes for Fetch state'}).click();
   await choices.getByRole('button', {name:/Propagate request exception/}).click();
   assert.equal(await origin.innerText(), 'Fetch state');
   assert.deepEqual((await cards.allTextContents()).slice(-3),
@@ -1430,13 +1433,38 @@ test('3D controls stay on one line and route options wrap on narrow screens', as
   await page.click('#open-map');
   const bar = page.locator('.map-head');
   assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 60));
-  await page.click('#map-route');
+  await page.getByRole('button', {name: '2 routes for Input valid?'}).click();
   const choices = page.locator('#map-choices');
   await choices.locator('button').last().evaluate(el => el.append('very-long-option'.repeat(12)));
   assert.ok(await choices.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.keyboard.press('Escape');
   assert.ok(await choices.isHidden());
-  assert.ok(await page.locator('#map-route').evaluate(el => el === document.activeElement));
+  assert.ok(await page.locator('.map-picker').first().evaluate(el => el === document.activeElement));
   await page.click('#map-view');
   assert.ok(await page.locator('#map-camera').isVisible());
+});
+
+test('a 12-way branch shows only its own scrollable choices and applies the last one', async t => {
+  const page = await open(t, 390);
+  await page.evaluate(() => {
+    const flow = pFlowSamples.find(item => item.key === 'a-sync').architecture.flows[2];
+    const branch = flow.edges.find(edge => edge.label === 'invalid');
+    for (let i = 3; i <= 12; i++) {
+      const id = 'node_case_' + i;
+      flow.nodes.push({id, kind:'terminal', label:'Result ' + i});
+      flow.edges.push({...branch, id:'edge_case_' + i, to:id, label:'Case ' + i});
+    }
+  });
+  await page.click('#open-map');
+  const picker = page.getByRole('button', {name:'12 routes for Input valid?'});
+  await picker.click();
+  const panel = page.locator('#map-choices');
+  assert.equal(await panel.locator('button').count(), 12);
+  assert.ok(await panel.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.scrollHeight > el.clientHeight && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+  }));
+  await panel.getByRole('button', {name:/Case 12 → Result 12/}).click();
+  assert.equal(await page.locator('.map-destination').innerText(), 'Result 12');
+  assert.ok(await picker.evaluate(el => el === document.activeElement));
 });
