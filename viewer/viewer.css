@@ -565,3 +565,146 @@ summary::marker { color: var(--muted); }
   .workspace-heading { padding: 8px 12px; }
   .navigation-controls button, .toolbar-actions button { font-size: 11px; }
 }
+
+/* Nested route preview. Keep the card labels parallel to the screen. */
+#open-map { background: var(--text); color: var(--surface); font-weight: 750; }
+#flow-map {
+  --route: #cc245d;
+  --current-sheet: #d7eaff;
+  width: min(1200px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+}
+#flow-map[open] { display: flex; flex-direction: column; }
+#flow-map::backdrop { background: rgb(12 31 31 / 55%); }
+.map-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  z-index: 1;
+}
+.map-head h2 { margin: 0 auto 0 0; font-size: 17px; letter-spacing: -.03em; }
+#flow-map button {
+  border: 1px solid var(--line-strong); border-radius: 10px; min-height: 34px; padding: 5px 12px;
+}
+#flow-map .map-head button {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; padding: 6px 10px; background: transparent; font-weight: 600;
+}
+#flow-map .map-head button:hover {
+  background: var(--blue-soft); color: var(--blue); outline: none;
+}
+.map-head svg { width: 18px; height: 18px; fill: currentColor; }
+.map-panel {
+  position: absolute; right: 12px; top: calc(100% - 3px);
+  width: min(310px, 100% - 24px); max-height: min(52dvh, 420px);
+  overflow: auto; overscroll-behavior: contain; padding: 14px;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 15px;
+  box-shadow: 0 8px 28px rgb(var(--cast) / 16%);
+}
+#map-choices { z-index: 2; right: auto; max-height: min(50%, 360px); }
+.map-fork { position: absolute; width: 144px; height: 62px; }
+#flow-map .map-fork .map-step {
+  top: -5px; left: 0; height: 48px; border-radius: 10px 10px 0 0;
+  padding-block: 2px; font-size: 12px; line-height: 1.15;
+}
+#flow-map .map-picker {
+  position: absolute; top: 43px; left: 0; width: 100%; min-height: 28px;
+  border-radius: 0 0 10px 10px; padding: 3px 8px; border-top: 0;
+  background: var(--surface); color: var(--blue); font-weight: 700;
+  box-shadow: 0 3px var(--line-strong);
+}
+.map-picker::after { content: " ▾"; }
+#flow-map .map-picker[aria-expanded="true"] { background: var(--blue-soft); }
+#flow-map #map-choices button:hover { background: var(--surface-soft); }
+#flow-map #map-choices button {
+  display: flex; width: 100%; gap: 8px; justify-content: space-between; padding: 9px;
+  border: 0; background: transparent;
+  text-align: left; overflow-wrap: anywhere; font-weight: 450;
+}
+#flow-map #map-choices button[aria-pressed="true"] { font-weight: 650; background: var(--blue-soft); color: var(--blue); }
+#map-choices button[aria-pressed="true"]::after { content: "✓"; }
+.map-panel fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.map-panel legend { padding: 0 6px 6px; font-weight: 700; overflow-wrap: anywhere; }
+#flow-map .map-head :is(#map-in, #map-out) { min-width: 34px; font-size: 20px; line-height: 1; }
+#map-close { margin-left: 4px; }
+#map-notice { padding: 0 16px 10px; color: var(--muted); }
+#map-window {
+  background: radial-gradient(var(--grid-dot) .85px, transparent 1px) 0 0 / 16px 16px, var(--canvas);
+  overflow: auto; min-height: 120px; scroll-padding: 24px; border-block: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+#map-window { height: min(67vh, 660px); touch-action: none; user-select: none; cursor: grab; }
+#map-window:active { cursor: grabbing; }
+#map-scene { position: relative; perspective: 3000px; }
+#map-world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+.map-sheet {
+  position: absolute; height: 156px; border-radius: 18px; border: 2px solid var(--line-strong);
+  background: var(--surface); box-shadow: 0 7px var(--line-strong), 0 20px 24px rgb(var(--cast) / 14%);
+}
+.map-sheet.here { background: var(--current-sheet); border-color: var(--blue); box-shadow: 0 7px var(--blue), 0 20px 24px rgb(var(--cast) / 18%); }
+#flow-map .map-layer {
+  position: absolute; background: transparent; border: 0; font-weight: 700;
+  white-space: pre; text-overflow: ellipsis; overflow: hidden; max-width: 370px; font-size: 17px;
+}
+.map-layer.here { color: var(--blue); }
+#flow-map .map-step {
+  position: absolute; width: 144px; height: 62px; padding: 5px 8px 5px 30px;
+  background: var(--surface-card); box-shadow: 0 4px var(--line-strong), 0 11px 9px rgb(var(--cast) / 16%);
+  text-align: left; font-size: 13px; line-height: 1.22; font-weight: 650;
+  overflow: auto; overflow-wrap: anywhere;
+}
+#flow-map .map-step[data-kind=decision] { background: var(--orange-soft); }
+#flow-map .map-step[data-kind=external] { background: var(--purple-soft); }
+#flow-map .map-step[data-kind=terminal] { background: var(--blue-soft); }
+.map-step::before {
+  content: attr(data-index); position: absolute; top: 50%; left: 6px; transform: translateY(-50%);
+  font: bold 11px var(--mono); color: var(--muted);
+}
+#flow-map .map-step.map-destination {
+  border-color: var(--route);
+  box-shadow: inset 0 0 0 2px var(--route), 0 4px var(--line-strong);
+}
+.map-step.map-destination::before {
+  background: var(--route); color: var(--surface);
+  min-width: 19px; line-height: 19px; text-align: center; border-radius: 50%;
+}
+#flow-map .map-branch-source {
+  animation: branch-source 1.6s ease-out;
+}
+@keyframes branch-source {
+  0%, 70% { box-shadow: 0 0 0 4px var(--blue), 0 0 0 11px color-mix(in srgb, var(--blue) 22%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #flow-map .map-branch-source { animation-timing-function: step-end; }
+}
+#map-world button:not(:disabled):hover { outline: 2px solid var(--blue); outline-offset: 1px; }
+.map-wire {
+  position: absolute; height: 6px; transform-origin: 0 50%; color: var(--route); background: var(--route);
+  pointer-events: none;
+}
+.map-wire.return { background: repeating-linear-gradient(90deg, var(--route) 0 10px, transparent 10px 17px); }
+.map-wire::after {
+  content: ""; position: absolute; right: 0; top: -5px;
+  border-left: 10px solid; border-block: 8px solid transparent;
+}
+.map-wire.call::after { right: 12%; }
+.map-wire.return::after { right: 43%; }
+:root[data-theme="dark"] #flow-map { --route: #fff; --current-sheet: #505050; }
+@media (max-width: 600px) {
+  .map-head { padding: 8px; gap: 2px; }
+  .map-head h2 { font-size: 15px; }
+  #flow-map .map-head button { padding-inline: 7px; }
+}
+@media (max-width: 460px) {
+  #flow-map .map-head button { padding-inline: 5px; }
+  .map-head { padding-inline: 5px; }
+}

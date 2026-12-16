@@ -19,6 +19,20 @@ The Process starts explorer lists starts from all three approved the data contra
 
 The inspector reads canonical the data contract objects. It shows relevant source references, conditions, related relationships, external metadata, detail targets, and documentation links. Irrelevant sections are hidden. the data contract has no description field, so the Viewer does not invent descriptions or reuse curated preview prose as metadata. Unresolved boundaries and unknown transfer modes receive explicit explanations of their recorded uncertainty.
 
+## 3D flow map
+
+**3D** appears above the diagram when a step links to another flow through `expandFlowId` or you have followed a detail link from a parent. Several unrelated flows, a decision alone, or an asynchronous transfer do not create a hierarchy.
+
+1. In **Refresh command**, select **3D**. The **Here** label marks your 2D location. Its sheet is pale blue in the light theme and a distinct gray in the dark theme. Opening a different route leaves that location unchanged.
+2. Follow the numbers and solid arrows. A solid arrow between sheets enters a detail or follows an explicit link to another flow. A dashed arrow leads back to a caller. An exception follows only an exception continuation. A direct link takes you to the named step, which can differ from the flow's start. Opening a step outside the active trail starts a new 2D trail in its flow.
+3. Select **2 routes** on **Input valid?**. Each branch button shows the number of choices for that step. A long list scrolls. Select **invalid → Return invalid input** to skip **Fetch state**. The source has a temporary outline for 1.6 seconds. The destination has a highlighted border and number. To see an exception, choose **valid → Fetch state**, then use the route button on **Fetch state**.
+4. Drag or use the arrow keys to rotate. Use **−** and **+** to zoom. Shift-drag or drag with two fingers to pan. **Reset** restores the camera and keeps the selected route.
+5. Select a sheet title to open its flow in 2D, or select a card body to inspect that step. **Esc** closes the choices first, then the map. Closing the map preserves the original 2D trail. Branch choices apply only while the map is open.
+
+### What the path means
+
+The map illustrates one possible route. It does not measure execution times or trace a running process. Explicit next steps and branches can appear with a timing warning. The map stops at asynchronous transfers, unknown call or return timing, unmatched continuations, loops, recursion, 24 layers or 100 steps. Use the 2D diagram and evidence panel to inspect alternatives and verify the underlying evidence.
+
 ## Documentation and evidence
 
 Each Flow opens its complete canonical Markdown document. Node or edge selection locates its own canonical `docs` section within that document; absent or unreliable links retain the current Flow's documentation with feedback. Remote targets do not replace it with another Flow's document. Mapped sections and outline entries can select and center their graph element. Ordinary Markdown links change reading context without changing graph selection. The document-reference picker retains supporting documents.

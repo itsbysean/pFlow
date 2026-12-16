@@ -29,6 +29,8 @@ export function generateHTML(prepared, { viewerRoot = defaultViewerRoot } = {}) 
   for (const script of scripts) {
     const name = script.getAttribute('src');
     if (!['sample-data.js', 'sample-documents.js'].includes(name)) runtime.push(readAsset(viewerRoot, name));
+    const indent = script.previousSibling;
+    if (indent?.nodeType === 3 && !indent.textContent.trim()) indent.remove();
     script.remove();
   }
   const css = readAsset(viewerRoot, styles[0].getAttribute('href'));

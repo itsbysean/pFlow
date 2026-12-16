@@ -40,6 +40,11 @@ test('extracted ZIP builds standalone HTML without development dependencies and 
  const run=(args)=>spawnSync(process.execPath,['--permission',`--allow-fs-read=${isolated}`,`--allow-fs-write=${isolated}`,cli,...args],{cwd:isolated,encoding:'utf8',env:{...process.env,NODE_PATH:'',NODE_OPTIONS:''}});
  const version=run(['--version']);assert.equal(version.status,0,version.stderr);assert.equal(version.stdout,`pFlow ${result.version}\n`);
  const build=run(['build','--input',input,'--repository-root',isolated,'--output',output]);assert.equal(build.status,0,build.stderr);
+ rmSync(input,{recursive:true});
+ cpSync(path.join(root,'test/fixtures/prompt-mode/onboarding/bundle'),input,{recursive:true});
+ const nested = path.join(isolated,'onboarding.html');
+ const onboarding = run(['build','--input',input,'--repository-root',isolated,'--output',nested]);
+ assert.equal(onboarding.status,0,onboarding.stderr);
  rmSync(input,{recursive:true});rmSync(path.join(isolated,'pflow'),{recursive:true});
  const executablePath=[process.env.PFLOW_BROWSER_PATH,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean).find(existsSync);
  const browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{})});t.after(()=>browser.close());
@@ -47,7 +52,17 @@ test('extracted ZIP builds standalone HTML without development dependencies and 
  await page.goto(pathToFileURL(output).href);assert.ok(await page.locator('.diagram-node').count()>0);assert.ok((await page.locator('#document-body').textContent()).length>0);
  await page.locator('.diagram-node-select').first().focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.diagram-node.is-selected').count(),1);
  await page.keyboard.press('Control+k');await page.locator('#global-search').fill('verification');await page.waitForFunction(()=>document.querySelectorAll('.search-result').length>0);await page.keyboard.press('Enter');assert.ok(await page.locator('mark.search-match').count()>0);
- assert.deepEqual(requests,[pathToFileURL(output).href]);assert.deepEqual(errors,[]);
+ assert.ok(await page.locator('#open-map').isHidden());
+ await page.goto(pathToFileURL(nested).href);
+ await page.click('#open-map');
+ assert.equal(await page.locator('.map-sheet').count(),2);
+ assert.match(await page.locator('#map-notice').innerText(), /timing/);
+ assert.ok(await page.locator('#flow-map').getByRole('button',{name:'Create an account'}).isVisible());
+ await page.getByRole('button',{name:'2 routes for Details complete?'}).click();
+ await page.getByRole('button',{name:/incomplete → Request missing details/}).click();
+ assert.equal(await page.locator('.map-sheet').count(),1);
+ assert.equal(await page.locator('.map-destination').innerText(),'Request missing details');
+ assert.deepEqual(requests,[pathToFileURL(output).href,pathToFileURL(nested).href]);assert.deepEqual(errors,[]);
 });
 test('website download points to the packaged release and works in both languages',async t=>{
  const file=path.join(root,'website/index.html'),url='https://github.com/itsbysean/pFlow/releases/latest/download/pflow.zip';
