@@ -1475,3 +1475,28 @@ test('a 12-way branch shows only its own scrollable choices and applies the last
   assert.equal(await page.locator('.map-destination').innerText(), 'Result 12');
   assert.ok(await picker.evaluate(el => el === document.activeElement));
 });
+
+test('3D transfers open the destination flow at its named step in 2D', async t => {
+  const page = await open(t);
+  await page.evaluate(() => {
+    const sample = structuredClone(pFlowSamples.find(item => item.key === 'a-sync'));
+    const { flows } = sample.architecture;
+    const detail = flows[2];
+    const [start, target] = detail.nodes.slice(0, 2).map((node, i) => ({
+      sourceIds: node.sourceIds, id: 'node_transfer_' + i, kind: i ? 'terminal' : 'operation',
+      label: i ? 'Direct landing' : 'Ordinary start',
+    }));
+    flows.push({ id: 'flow_transfer', label: 'Destination', startNodeId: start.id, nodes: [start, target],
+      edges: [{ ...detail.edges[0], id: 'edge_transfer_next', from: start.id, to: target.id }] });
+    detail.edges.push({ ...detail.edges[2], id: 'edge_transfer', to: target.id, label: 'direct' });
+    pFlow.initializeSample(sample);
+  });
+  await page.click('#open-map');
+  await page.getByRole('button', {name: '3 routes for Input valid?'}).click();
+  await page.getByRole('button', {name: /direct → Direct landing/}).click();
+  assert.equal(await page.locator('.map-destination').innerText(), 'Direct landing');
+  assert.equal(await page.locator('.map-step').count(), 7);
+  await page.locator('.map-destination').click();
+  assert.equal(await page.locator('#workspace-title').innerText(), 'Destination');
+  assert.equal(await page.locator('.diagram-node.is-selected').getAttribute('data-node-id'), 'node_transfer_1');
+});

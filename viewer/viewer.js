@@ -142,8 +142,13 @@ globalThis.pFlow = globalThis.pFlow || {};
   byId('navigation-forward').addEventListener('click', () => navigate(() => navigation.forward()));
   byId('open-map').addEventListener('click', () => {
     const state = navigation.getState();
-    globalThis.pFlow.showFlowMap(currentSample.architecture, state, (via, nodeId) => {
+    globalThis.pFlow.showFlowMap(currentSample.architecture, state, (via, nodeId, rootId) => {
       navigate(() => {
+        if (rootId !== state.path[0].flowId) {
+          navigation.selectFlow(rootId);
+          for (const id of via) navigation.openDetail(id);
+          return;
+        }
         const shared = via.findIndex((id, i) => id !== state.path[i + 1]?.viaNodeId);
         const depth = shared < 0 ? via.length : shared;
         navigation.breadcrumb(depth);

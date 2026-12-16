@@ -2,6 +2,17 @@
 globalThis.pFlow = globalThis.pFlow || {};
 globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map()) {
   const flows = new Map(architecture.flows.map(flow => [flow.id, flow]));
+  const nodes = new Map(), owners = new Map(), outgoing = new Map();
+  for (const flow of architecture.flows) {
+    for (const node of flow.nodes) {
+      nodes.set(node.id, node);
+      owners.set(node.id, flow);
+    }
+    for (const edge of flow.edges) {
+      if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+      outgoing.get(edge.from).push(edge);
+    }
+  }
   const layers = [], steps = [], forks = [];
   let stop = '', column = 0, unknownTiming = false;
 
@@ -24,23 +35,19 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
     return route;
   }
 
-  function visit(flow, via, ancestors) {
+  function visit(flow, via, ancestors, start = flow.startNodeId) {
+    if (steps.length >= 100) { stop = 'Step limit'; return; }
     if (ancestors.includes(flow.id)) { stop = 'Recursive call'; return; }
     if (layers.length >= 24) { stop = 'Layer limit'; return; }
-    const currentPath = via.every((id, i) => state.path[i + 1]?.viaNodeId === id);
+    const rootId = ancestors[0] ?? flow.id;
+    const currentPath = rootId === state.path[0].flowId && via.every((id, i) => state.path[i + 1]?.viaNodeId === id);
     const target = currentPath && state.path[via.length + 1]?.viaNodeId;
     const preferred = routeTo(flow, target);
-    const nodes = new Map(flow.nodes.map(node => [node.id, node]));
-    const outgoing = new Map();
-    for (const edge of flow.edges) {
-      if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-      outgoing.get(edge.from).push(edge);
-    }
-    const layer = { flow, via, row: layers.length, current: currentPath && via.length + 1 === state.path.length };
+    const layer = { flow, via, rootId, row: layers.length, current: currentPath && via.length + 1 === state.path.length };
     layers.push(layer);
     const seen = new Set();
     let outcome;
-    let node = nodes.get(flow.startNodeId), link = via.length ? 'call' : 'start';
+    let node = nodes.get(start), link = via.length ? 'call' : steps.length ? 'transfer' : 'start';
     while (node) {
       if (seen.has(node.id)) { stop = 'Loop boundary'; return; }
       if (steps.length >= 100) { stop = 'Step limit'; return; }
@@ -52,10 +59,19 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
       if (child) {
         const exit = visit(child, [...via, node.id], [...ancestors, flow.id]);
         if (stop) return;
+        // A direct transfer overrides the implicit return, even across several callers.
+        if (exit?.target) {
+          if (owners.get(exit.target) !== flow) return exit;
+          node = nodes.get(exit.target);
+          if (column === step.column || node.expandFlowId) column++;
+          link = 'return';
+          outcome = exit.outcome;
+          continue;
+        }
         if (!edges.length) return exit;
         // Pair a simulated child exit with its matching caller continuation.
-        if (exit && edges.every(item => ['exception', 'return'].includes(item.kind))) {
-          edges = edges.filter(item => item.kind === exit);
+        if (exit) {
+          edges = edges.filter(item => exit === 'exception' ? item.kind === 'exception' : item.kind !== 'exception');
           if (!edges.length) { stop = 'No matching continuation'; return; }
         }
       }
@@ -74,13 +90,23 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
         return;
       }
       link = child ? 'return' : 'next';
-      // Even a single-step detail needs a separate landing card on return.
-      if (column === step.column) column++;
+      if (owners.has(edge.to) && owners.get(edge.to) !== flow) return { target: edge.to, outcome };
       node = nodes.get(edge.to);
+      // Keep the next descent clear of the previous detail's return wire.
+      if (column === step.column || node?.expandFlowId) column++;
     }
     stop = 'Missing step';
   }
-  visit(flows.get(state.path[0].flowId), [], []);
+  // Transfers outside the active trail start a separate 2D root at the named step.
+  let start = flows.get(state.path[0].flowId).startNodeId;
+  const entries = new Set();
+  while (start) {
+    if (entries.has(start)) { stop = 'Loop boundary'; break; }
+    entries.add(start);
+    const exit = visit(owners.get(start), [], [], start);
+    start = exit?.target;
+    if (start) column++;
+  }
   return { layers, steps, forks, stop, unknownTiming };
 };
 
@@ -277,12 +303,12 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       sheet.style.width = width+'px';
       const title = button('map-layer', 24-width/2, -72, z(layer)+3,
         (layer.current ? 'Here  /  ' : '') + 'L' + (layer.via.length+1) + '  ·  ' + layer.flow.label,
-        () => open(layer.via));
+        () => open(layer.via, undefined, layer.rootId));
       title.classList.toggle('here', layer.current);
     }
     const cards = steps.map((step, i) => {
       const cx = x(step), cz = z(step.layer) + 22;
-      const card = button('map-step', cx-72, 6, cz, step.node.label, () => open(step.layer.via, step.node.id));
+      const card = button('map-step', cx-72, 6, cz, step.node.label, () => open(step.layer.via, step.node.id, step.layer.rootId));
       card.style.transform += ' rotateX(-25deg)';
       card.dataset.index = i+1;
       card.dataset.kind = step.node.kind;
