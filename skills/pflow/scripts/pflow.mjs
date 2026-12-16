@@ -874,6 +874,13 @@ summary::marker { color: var(--muted); }
   box-shadow: 0 8px 28px rgb(var(--cast) / 16%);
 }
 #map-settings { left: min(140px, 10vw); width: min(204px, 85%); }
+#map-choices > strong { display: block; margin: 0 6px; font-size: 15px; }
+#flow-map #map-choices button {
+  width: 100%; gap: 8px; justify-content: space-between; padding: 9px;
+  text-align: left; overflow-wrap: anywhere; font-weight: 450;
+}
+#flow-map #map-choices button[aria-pressed="true"] { font-weight: 650; }
+#map-choices button[aria-pressed="true"]::after { content: "\u2713"; }
 .map-panel fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
 .map-panel fieldset:not(:first-child) { margin-top: 14px; }
 .map-panel legend { padding: 0 6px 6px; font-weight: 700; overflow-wrap: anywhere; }
@@ -923,10 +930,22 @@ summary::marker { color: var(--muted); }
 }
 #flow-map .map-step.arrived { border-color: var(--route); }
 #flow-map .map-step[aria-current] {
-  background: var(--text); color: var(--surface); box-shadow: 0 4px var(--route);
-  border-color: var(--text);
+  border-color: var(--route);
+  box-shadow: inset 0 0 0 2px var(--route), 0 4px var(--line-strong);
 }
-.map-step[aria-current]::before { color: inherit; }
+.map-step[aria-current]::before {
+  background: var(--route); color: var(--surface);
+  min-width: 19px; line-height: 19px; text-align: center; border-radius: 50%;
+}
+#flow-map .map-branch-source {
+  animation: branch-source 1.6s ease-out;
+}
+@keyframes branch-source {
+  0%, 70% { box-shadow: 0 0 0 4px var(--blue), 0 0 0 11px color-mix(in srgb, var(--blue) 22%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #flow-map .map-branch-source { animation-timing-function: step-end; }
+}
 #map-world button:not(:disabled):hover { outline: 2px solid var(--blue); outline-offset: 1px; }
 .map-wire {
   position: absolute; height: 6px; transform-origin: 0 50%; color: var(--wire); background: var(--wire);
@@ -1024,7 +1043,7 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
       const edge = edges.find(item => item.id === choices.get(key))
         || edges.find(item => item === preferred.get(node.id))
         || edges.find(item => item.kind !== 'exception' && item.mode === 'sync') || edges[0];
-      if (edges.length > 1) forks.push({ key, node, edge, edges, nodes });
+      if (edges.length > 1) forks.push({ key, node, edge, edges, nodes, source: steps.indexOf(step), cursor: steps.length });
       outcome = ['exception', 'return'].includes(edge.kind) ? edge.kind : undefined;
       if (edge.mode !== 'sync' || ['send', 'receive'].includes(edge.kind)) {
         stop = 'No confirmed synchronous order';
@@ -1215,27 +1234,31 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     const bar = get('map-choices');
     get('map-route').hidden = !plan.forks.length;
     bar.replaceChildren();
-    plan.forks.forEach(({ key, node, edge, edges, nodes }, index) => {
+    const heading = document.createElement('strong');
+    heading.textContent = 'Choose the next step';
+    bar.append(heading);
+    for (const fork of plan.forks) {
+      const { key, node, edge, edges, nodes, source } = fork;
       const group = document.createElement('fieldset');
       const legend = document.createElement('legend');
-      legend.textContent = node.label;
+      legend.textContent = 'Step ' + (source + 1) + ' \xB7 ' + node.label;
       group.append(legend);
       for (const option of edges) {
-        const label = document.createElement('label');
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'map-choice-' + index;
-        radio.checked = option === edge;
-        radio.onchange = () => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        const destination = nodes.get(option.to)?.label || option.kind;
+        button.textContent = option.label && option.label !== destination
+          ? option.label + ' \u2192 ' + destination : destination;
+        button.setAttribute('aria-pressed', String(option === edge));
+        button.onclick = () => {
+          collapse(true);
           choices.set(key, option.id);
-          render();
-          bar.querySelectorAll('input:checked')[index]?.focus();
+          render(fork);
         };
-        label.append(radio, option.label || nodes.get(option.to)?.label || option.kind);
-        group.append(label);
+        group.append(button);
       }
       bar.append(group);
-    });
+    }
     const notice = get('map-notice');
     notice.textContent = [
       !plan.layers.some(layer => layer.current) && 'Your 2D flow is outside this route.',
@@ -1243,7 +1266,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     ].filter(Boolean).join(' ');
     notice.hidden = !notice.textContent;
   }
-  function render() {
+  function render(fork) {
     pause();
     plan = globalThis.pFlow.planFlowMap(architecture, state, choices);
     renderChoices();
@@ -1292,6 +1315,15 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       paths.push({wire, trail, pulse});
       return card;
     });
+    if (fork) {
+      // The prefix through this call site is unchanged, even when later forks disappear.
+      camera();
+      seek(Math.min(fork.cursor, cards.length - 1), false);
+      const source = cards[fork.source];
+      source.scrollIntoView({block:'center', inline:'center'});
+      source.classList.add('map-branch-source');
+      return;
+    }
     resetView();
     seek(0, false);
     const current = steps.findIndex(step => step.layer.current);
