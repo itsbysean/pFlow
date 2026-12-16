@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="pFlow is an AI Coding Agent Skill that documents code architecture and described processes as Markdown, graph JSON, and a standalone interactive HTML Viewer.">
-  <meta name="theme-color" content="#f4f3ec">
+  <meta name="theme-color" content="#fffaf0">
   <title>pFlow — code and process documentation</title>
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <link rel="stylesheet" href="./styles.css">
@@ -48,26 +48,23 @@
           <span data-lang="zh" hidden>AI 编程智能体 Skill</span>
         </p>
         <h1 id="hero-title">
-          <span data-lang="en">Document code and processes with pFlow.</span>
-          <span data-lang="ko" hidden>코드와 프로세스를 문서화합니다.</span>
-          <span data-lang="ja" hidden>コードとプロセスを<wbr>文書化します。</span>
-          <span data-lang="zh" hidden>为代码和流程生成文档。</span>
+          <span data-lang="en">See how it<br>all <em>flows.</em></span>
+          <span data-lang="ko" hidden>코드와 업무 흐름을<br><em>한눈에.</em></span>
+          <span data-lang="ja" hidden>コードも業務も<br><em>ひと目で。</em></span>
+          <span data-lang="zh" hidden>代码与流程<br><em>一目了然。</em></span>
         </h1>
         <p class="hero-description">
-          <span data-lang="en">Analyze a codebase or describe any process in natural language. pFlow creates Markdown documentation, graph JSON, and a standalone interactive HTML Viewer.</span>
-          <span data-lang="ko" hidden>코드 저장소를 분석하거나 어떤 프로세스든 자연어로 설명하면 Markdown 문서, 그래프 JSON, 독립 실행형 HTML Viewer를 생성합니다.</span>
-          <span data-lang="ja" hidden>コードベースを分析するか、任意のプロセスを自然言語で説明すると、Markdown ドキュメント、グラフ JSON、スタンドアロンのインタラクティブ HTML Viewer を生成します。</span>
-          <span data-lang="zh" hidden>分析代码库，或用自然语言描述任意流程，即可生成 Markdown 文档、图 JSON 和独立的交互式 HTML Viewer。</span>
+          <span data-lang="en">Point pFlow at a codebase or describe a process. It turns each step into an interactive diagram linked to your documentation.</span>
+          <span data-lang="ko" hidden>코드 저장소를 지정하거나 업무 과정을 설명하세요. pFlow가 단계별 흐름을 다이어그램으로 그리고 관련 문서와 연결합니다.</span>
+          <span data-lang="ja" hidden>コードベースを指定するか、業務の手順を説明してください。pFlow が各ステップを図にして、関連する文書と結び付けます。</span>
+          <span data-lang="zh" hidden>指定代码仓库或描述工作流程。pFlow 会将各个步骤绘制成可交互的流程图，并关联相关文档。</span>
         </p>
         <div class="hero-actions">
           <a class="button button-primary" href="#demos">
-            <span data-lang="en">View examples</span><span data-lang="ko" hidden>예시 보기</span><span data-lang="ja" hidden>例を見る</span><span data-lang="zh" hidden>查看示例</span><span aria-hidden="true">↘</span>
+            <span data-lang="en">View examples</span><span data-lang="ko" hidden>예시 보기</span><span data-lang="ja" hidden>例を見る</span><span data-lang="zh" hidden>查看示例</span><span aria-hidden="true">↓</span>
           </a>
           <a class="button button-secondary" href="https://github.com/itsbysean/pFlow/releases/latest/download/pflow.zip">
             <span data-lang="en">Download Skill ZIP</span><span data-lang="ko" hidden>Skill ZIP 다운로드</span><span data-lang="ja" hidden>Skill ZIP をダウンロード</span><span data-lang="zh" hidden>下载 Skill ZIP</span>
-          </a>
-          <a class="text-link" href="https://github.com/itsbysean/pFlow" target="_blank" rel="noopener noreferrer">
-            <span data-lang="en">GitHub repository ↗</span><span data-lang="ko" hidden>GitHub 저장소 ↗</span><span data-lang="ja" hidden>GitHub リポジトリ ↗</span><span data-lang="zh" hidden>GitHub 仓库 ↗</span>
           </a>
         </div>
         <p class="hero-note">
@@ -78,45 +75,31 @@
         </p>
       </div>
 
-      <aside class="output-panel" aria-label="pFlow output formats" data-en-aria="pFlow output formats" data-ko-aria="pFlow 결과물 형식" data-ja-aria="pFlow の出力形式" data-zh-aria="pFlow 输出格式">
-        <div class="panel-heading">
-          <span class="panel-mark" aria-hidden="true">pF</span>
-          <span>
-            <strong data-lang="en">Generated files</strong>
-            <strong data-lang="ko" hidden>생성 결과물</strong>
-            <strong data-lang="ja" hidden>生成されるファイル</strong>
-            <strong data-lang="zh" hidden>生成的文件</strong>
-            <small data-lang="en">From a codebase or process description</small>
-            <small data-lang="ko" hidden>코드 저장소 분석 또는 프로세스 설명을 바탕으로 생성</small>
-            <small data-lang="ja" hidden>コードベースの分析またはプロセスの説明から生成</small>
-            <small data-lang="zh" hidden>基于代码库分析或流程描述生成</small>
-          </span>
-        </div>
-        <ul class="output-list">
-          <li>
-            <span class="file-badge file-json">JSON</span>
-            <span><strong>Graph JSON</strong><small data-lang="en">Structured context for agents and tools</small><small data-lang="ko" hidden>에이전트와 도구가 읽는 구조화된 문맥</small><small data-lang="ja" hidden>エージェントとツールが読む構造化されたコンテキスト</small><small data-lang="zh" hidden>供智能体和工具读取的结构化上下文</small></span>
-            <span class="file-type">DATA</span>
-          </li>
-          <li>
-            <span class="file-badge file-md">MD</span>
-            <span><strong data-lang="en">Markdown documentation</strong><strong data-lang="ko" hidden>Markdown 문서</strong><strong data-lang="ja" hidden>Markdown ドキュメント</strong><strong data-lang="zh" hidden>Markdown 文档</strong><small data-lang="en">Linked descriptions and references</small><small data-lang="ko" hidden>관계와 근거를 연결한 문서</small><small data-lang="ja" hidden>関係と根拠をリンクした説明</small><small data-lang="zh" hidden>关联关系与依据的说明</small></span>
-            <span class="file-type">TEXT</span>
-          </li>
-          <li>
-            <span class="file-badge file-html">HTML</span>
-            <span><strong data-lang="en">Interactive HTML Viewer</strong><strong data-lang="ko" hidden>인터랙티브 HTML Viewer</strong><strong data-lang="ja" hidden>インタラクティブ HTML Viewer</strong><strong data-lang="zh" hidden>交互式 HTML Viewer</strong><small data-lang="en">Standalone output for people</small><small data-lang="ko" hidden>사람이 살펴보는 독립 실행형 결과물</small><small data-lang="ja" hidden>人が閲覧するスタンドアロンの成果物</small><small data-lang="zh" hidden>供人查看的独立输出</small></span>
-            <span class="file-type">VIEW</span>
-          </li>
-        </ul>
-        <p class="panel-foot">
-          <span data-lang="en">pFlow reports the output paths. The self-contained Viewer opens offline.</span>
-          <span data-lang="ko" hidden>출력 경로는 pFlow가 안내합니다. Viewer는 단일 HTML 파일로 제공되어 오프라인에서 열 수 있습니다.</span>
-          <span data-lang="ja" hidden>出力先は pFlow が案内します。Viewer は単一の HTML ファイルで、オフラインで開けます。</span>
-          <span data-lang="zh" hidden>pFlow 会告知输出路径。Viewer 是单个 HTML 文件，可离线打开。</span>
-        </p>
-      </aside>
+      <img class="flow-book" src="./assets/flow-book.svg" alt="" width="660" height="510" fetchpriority="high">
     </section>
+
+    <aside class="section-wrap output-panel" aria-label="pFlow output formats" data-en-aria="pFlow output formats" data-ko-aria="pFlow 결과물 형식" data-ja-aria="pFlow の出力形式" data-zh-aria="pFlow 输出格式">
+      <ul class="output-list">
+        <li>
+          <span class="file-badge file-json">JSON</span>
+          <span><strong>Graph JSON</strong><small data-lang="en">Structured context for agents and tools</small><small data-lang="ko" hidden>에이전트와 도구가 읽는 구조화된 문맥</small><small data-lang="ja" hidden>エージェントとツールが読む構造化されたコンテキスト</small><small data-lang="zh" hidden>供智能体和工具读取的结构化上下文</small></span>
+        </li>
+        <li>
+          <span class="file-badge file-md">MD</span>
+          <span><strong data-lang="en">Markdown documentation</strong><strong data-lang="ko" hidden>Markdown 문서</strong><strong data-lang="ja" hidden>Markdown ドキュメント</strong><strong data-lang="zh" hidden>Markdown 文档</strong><small data-lang="en">Linked descriptions and references</small><small data-lang="ko" hidden>관계와 근거를 연결한 문서</small><small data-lang="ja" hidden>関係と根拠をリンクした説明</small><small data-lang="zh" hidden>关联关系与依据的说明</small></span>
+        </li>
+        <li>
+          <span class="file-badge file-html">HTML</span>
+          <span><strong data-lang="en">Interactive HTML Viewer</strong><strong data-lang="ko" hidden>인터랙티브 HTML Viewer</strong><strong data-lang="ja" hidden>インタラクティブ HTML Viewer</strong><strong data-lang="zh" hidden>交互式 HTML Viewer</strong><small data-lang="en">Standalone output for people</small><small data-lang="ko" hidden>사람이 살펴보는 독립 실행형 결과물</small><small data-lang="ja" hidden>人が閲覧するスタンドアロンの成果物</small><small data-lang="zh" hidden>供人查看的独立输出</small></span>
+        </li>
+      </ul>
+      <p class="panel-foot">
+        <span data-lang="en">pFlow reports the output paths. The self-contained Viewer opens offline.</span>
+        <span data-lang="ko" hidden>출력 경로는 pFlow가 안내합니다. Viewer는 단일 HTML 파일로 제공되어 오프라인에서 열 수 있습니다.</span>
+        <span data-lang="ja" hidden>出力先は pFlow が案内します。Viewer は単一の HTML ファイルで、オフラインで開けます。</span>
+        <span data-lang="zh" hidden>pFlow 会告知输出路径。Viewer 是单个 HTML 文件，可离线打开。</span>
+      </p>
+    </aside>
 
     <section class="section-wrap features-section" id="features" aria-labelledby="features-title">
       <div class="section-heading">
