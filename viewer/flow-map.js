@@ -64,7 +64,7 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
       const edge = edges.find(item => item.id === choices.get(key))
         || edges.find(item => item === preferred.get(node.id))
         || edges.find(item => item.kind !== 'exception' && item.mode === 'sync') || edges[0];
-      if (edges.length > 1) forks.push({ key, node, edge, edges, nodes, source: steps.indexOf(step), cursor: steps.length });
+      if (edges.length > 1) forks.push({ key, node, edge, edges, nodes, source: steps.indexOf(step), destination: steps.length });
       outcome = ['exception', 'return'].includes(edge.kind) ? edge.kind : undefined;
       if (edge.mode !== 'sync' || ['send', 'receive'].includes(edge.kind)) {
         stop = 'No confirmed synchronous order';
@@ -84,9 +84,7 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
 globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   const get = id => document.getElementById(id);
   const dialog = get('flow-map'), world = get('map-world'), viewport = get('map-window');
-  const play = get('map-play'), next = get('map-next');
-  const choices = new Map(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let plan, cards, paths, position, frame, fraction, previous;
+  const choices = new Map();
   let expanded;
   const panelFor = control => get(control.getAttribute('aria-controls'));
   function collapse(restoreFocus = false) {
@@ -119,13 +117,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       collapse(true);
     }
   };
-  function playLabel(text) {
-    play.title = text;
-    play.setAttribute('aria-label', text);
-  }
-  let speed = Number(dialog.querySelector('[name="map-speed"]:checked').value);
-  get('map-settings').onchange = event => { speed = Number(event.target.value); };
-  // One perspective camera. The sheets, route segments and cursor share XYZ coordinates.
+  // One perspective camera. The sheets and route segments share XYZ coordinates.
   const scene = get('map-scene');
   let pitch, yaw, zoom, width, depth, drag, suppressClick;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -186,7 +178,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     if (delta && !event.shiftKey) { event.preventDefault(); orbit(...delta); }
   };
   const observer = new ResizeObserver(() => { if (width && dialog.open) camera(); });
-  dialog.onclose = () => { observer.disconnect(); collapse(); pause(); };
+  dialog.onclose = () => { observer.disconnect(); collapse(); };
   function part(kind, x, y, z, tag = 'div') {
     const el = document.createElement(tag);
     el.className = kind;
@@ -200,58 +192,11 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     control.textContent = control.title = text;
     control.onclick = event => {
       if (suppressClick && event.detail) return;
-      close(); action();
+      dialog.close(); action();
     };
     return control;
   }
-  function pause() {
-    cancelAnimationFrame(frame);
-    frame = previous = undefined;
-    playLabel('Play');
-  }
-  function close() {
-    pause();
-    dialog.close();
-  }
-  function seek(index, follow = true) {
-    position = index;
-    fraction = 0;
-    cards.forEach((card, i) => {
-      card.classList.toggle('arrived', i < index);
-      if (i === index) card.setAttribute('aria-current', 'step');
-      else card.removeAttribute('aria-current');
-    });
-    paths.forEach(({ trail, wire, pulse }, i) => {
-      trail.style.width = i < index ? '100%' : '0';
-      wire.classList.toggle('arrived', i < index);
-      pulse.style.visibility = 'hidden';
-    });
-    const step = plan.steps[index];
-    next.disabled = index === cards.length - 1;
-    play.disabled = cards.length < 2;
-    const progress = get('map-progress');
-    progress.textContent = (index + 1) + '/' + cards.length;
-    progress.title = step.layer.flow.label + ' → ' + step.node.label;
-    progress.setAttribute('aria-label', progress.textContent + ' · ' + progress.title);
-    if (follow) cards[index].scrollIntoView({block: 'nearest', inline: 'nearest'});
-    if (next.disabled) pause();
-  }
-  function tick(now) {
-    if (!dialog.open) return pause();
-    fraction += Math.min(100, now - (previous ?? now)) * speed / 1300;
-    previous = now;
-    if (fraction >= 1) {
-      seek(position + 1);
-      if (next.disabled) return;
-    } else if (!reduced.matches) {
-      const { trail, pulse } = paths[position];
-      const t = Math.max(0, (fraction - .22) / .78);
-      trail.style.width = pulse.style.left = t * 100 + '%';
-      pulse.style.visibility = t ? 'visible' : 'hidden';
-    }
-    frame = requestAnimationFrame(tick);
-  }
-  function renderChoices() {
+  function renderChoices(plan) {
     const bar = get('map-choices');
     get('map-route').hidden = !plan.forks.length;
     bar.replaceChildren();
@@ -288,17 +233,11 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     notice.hidden = !notice.textContent;
   }
   function render(fork) {
-    pause();
-    plan = globalThis.pFlow.planFlowMap(architecture, state, choices);
-    renderChoices();
+    const plan = globalThis.pFlow.planFlowMap(architecture, state, choices);
+    renderChoices(plan);
     world.replaceChildren();
-    if (!plan.steps.length) {
-      play.disabled = next.disabled = get('map-reset').disabled = true;
-      get('map-progress').textContent = 'No route available';
-      return;
-    }
-    get('map-reset').disabled = false;
     const { layers, steps } = plan;
+    if (!steps.length) return;
     const spacing = 214;
     depth = (layers.length-1) * spacing;
     width = Math.max(480, Math.max(...steps.map(step => step.column)) * 184 + 224);
@@ -312,8 +251,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
         () => open(layer.via));
       title.classList.toggle('here', layer.current);
     }
-    paths = [];
-    cards = steps.map((step, i) => {
+    const cards = steps.map((step, i) => {
       const cx = x(step), cz = z(step.layer) + 22;
       const card = button('map-step', cx-72, 6, cz, step.node.label, () => open(step.layer.via, step.node.id));
       card.style.transform += ' rotateX(-25deg)';
@@ -329,37 +267,22 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       if (dz) wire.style.transform += dz < 0 ? ' translateZ(-32px)' : ' translateZ(48px)';
       // A local X axis rotated about Y spans the gap between two paper sheets.
       if (dz) wire.style.transform += ' rotateY('+Math.atan2(-vertical, dx)+'rad) rotateX(90deg)';
-      const trail = document.createElement('div'), pulse = document.createElement('div');
-      trail.className = 'map-trail';
-      pulse.className = 'map-pulse';
-      wire.append(trail, pulse);
-      paths.push({wire, trail, pulse});
       return card;
     });
     if (fork) {
       // The prefix through this call site is unchanged, even when later forks disappear.
       camera();
-      seek(Math.min(fork.cursor, cards.length - 1), false);
+      cards[fork.destination]?.classList.add('map-destination');
       const source = cards[fork.source];
       source.scrollIntoView({block:'center', inline:'center'});
       source.classList.add('map-branch-source');
       return;
     }
     resetView();
-    seek(0, false);
     const current = steps.findIndex(step => step.layer.current);
     if (current >= 0) cards[current].scrollIntoView({block:'nearest', inline:'nearest'});
   }
-  get('map-reset').onclick = () => { collapse(true); pause(); seek(0); };
-  next.onclick = () => { pause(); seek(position+1); };
-  play.onclick = () => {
-    if (frame !== undefined) return pause();
-    if (next.disabled) seek(0);
-    playLabel('Pause');
-    frame = requestAnimationFrame(tick);
-  };
-  get('map-close').onclick = close;
-  dialog.oncancel = pause;
+  get('map-close').onclick = () => dialog.close();
   dialog.showModal();
   render();
   observer.observe(viewport);

@@ -1341,7 +1341,7 @@ test('generated evidence controls and snippet remain visible in the right docume
   assert.ok(await page.locator('#source-snippet').evaluate(el => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom < innerHeight; }));
 });
 
-test('3D map rotates the nested route, plays branches and returns to the original 2D trail', async t => {
+test('3D map rotates the nested route, shows branches and returns to the original 2D trail', async t => {
   const page = await open(t);
   await selectBundle(page, 'b-async');
   assert.ok(await page.locator('#open-map').isHidden());
@@ -1354,6 +1354,15 @@ test('3D map rotates the nested route, plays branches and returns to the origina
   const depths = await page.locator('.map-sheet').evaluateAll(items =>
     items.map(item => new DOMMatrix(getComputedStyle(item).transform).m43));
   assert.equal(new Set(depths).size, 3);
+  for (const theme of ['dark', 'light']) {
+    const distinct = await page.evaluate(theme => {
+      document.documentElement.dataset.theme = theme;
+      const fill = element => getComputedStyle(element).backgroundColor;
+      const current = fill(document.querySelector('.map-sheet.here'));
+      return [...document.querySelectorAll('.map-step, .map-sheet:not(.here)')].every(el => fill(el) !== current);
+    }, theme);
+    assert.ok(distinct, 'Current sheet must be distinct from cards and other layers in ' + theme);
+  }
   const orientation = () => page.locator('#map-world').evaluate(el => el.style.transform);
   const initial = await orientation();
   await page.locator('#map-window').press('ArrowLeft');
@@ -1371,7 +1380,7 @@ test('3D map rotates the nested route, plays branches and returns to the origina
   const origin = page.locator('.map-branch-source');
   assert.equal(await origin.innerText(), 'Input valid?');
   assert.equal(await origin.evaluate(el => getComputedStyle(el).animationDuration), '1.6s');
-  assert.equal(await page.locator('.map-step[aria-current]').innerText(), 'Return invalid input');
+  assert.equal(await page.locator('.map-step.map-destination').innerText(), 'Return invalid input');
   await origin.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   assert.equal(await origin.evaluate(el => el.getAnimations().length), 0);
   assert.equal(await cards.count(), 9);
@@ -1383,15 +1392,9 @@ test('3D map rotates the nested route, plays branches and returns to the origina
   assert.equal(await origin.innerText(), 'Fetch state');
   assert.deepEqual((await cards.allTextContents()).slice(-3),
     ['Propagate request exception', 'Propagate exception', 'Propagate exception']);
-  await page.click('#map-play');
-  assert.equal(await page.locator('#map-progress').innerText(), '8/10');
-  await page.locator('.map-pulse').nth(7).waitFor({state:'visible'});
-  await page.click('#map-play');
-  assert.equal(await page.locator('#map-play').getAttribute('aria-label'), 'Play');
-  await page.click('#map-options');
-  await page.click('#map-reset');
-  await page.click('#map-next');
-  assert.equal(await page.locator('.map-step[aria-current]').innerText(), 'Invoke refresh component');
+  assert.equal(await page.locator('#map-play, #map-progress, .map-pulse').count(), 0);
+  assert.equal(await page.locator('.map-wire').count(), 9);
+  assert.match(await page.locator('.map-layer.here').innerText(), /Refresh command/);
   await cards.nth(5).click();
   assert.equal(await page.locator('#workspace-title').innerText(), 'Read state');
   await page.click('#open-map');
@@ -1434,9 +1437,6 @@ test('3D controls stay on one line and route options wrap on narrow screens', as
   await page.keyboard.press('Escape');
   assert.ok(await choices.isHidden());
   assert.ok(await page.locator('#map-route').evaluate(el => el === document.activeElement));
-  await page.click('#map-options');
-  await page.getByLabel('2×', {exact:true}).check();
   await page.click('#map-view');
-  assert.ok(await page.locator('#map-settings').isHidden());
   assert.ok(await page.locator('#map-camera').isVisible());
 });

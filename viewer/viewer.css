@@ -567,10 +567,10 @@ summary::marker { color: var(--muted); }
 }
 
 /* Nested route preview. Keep the card labels parallel to the screen. */
-#open-map, #map-play { background: var(--text); color: var(--surface); font-weight: 750; }
+#open-map { background: var(--text); color: var(--surface); font-weight: 750; }
 #flow-map {
   --route: #cc245d;
-  --wire: #697b7a;
+  --current-sheet: #d7eaff;
   width: min(1200px, 96vw);
   max-width: 96vw;
   max-height: 94dvh;
@@ -590,7 +590,7 @@ summary::marker { color: var(--muted); }
   padding: 11px 16px;
   z-index: 1;
 }
-.map-head h2 { margin: 0 12px 0 0; font-size: 17px; letter-spacing: -.03em; }
+.map-head h2 { margin: 0 auto 0 0; font-size: 17px; letter-spacing: -.03em; }
 #flow-map button {
   border: 1px solid var(--line-strong); border-radius: 10px; min-height: 34px; padding: 5px 12px;
 }
@@ -602,15 +602,6 @@ summary::marker { color: var(--muted); }
   background: var(--blue-soft); color: var(--blue); outline: none;
 }
 .map-head svg { width: 18px; height: 18px; fill: currentColor; }
-.map-playback { display: flex; border-radius: 10px; background: var(--text); }
-#flow-map .map-playback > button { color: var(--surface); }
-#flow-map .map-playback > button:is(:hover,[aria-expanded="true"]) {
-  color: var(--surface); background: color-mix(in srgb, var(--surface) 18%, transparent);
-}
-#flow-map #map-options { padding-inline: 5px; border-left: 1px solid var(--muted); border-radius: 0 10px 10px 0; }
-#map-options svg { width: 14px; }
-#map-play[aria-label="Pause"] .play-symbol, #map-play[aria-label="Play"] .pause-symbol { display: none; }
-#map-progress { margin-right: auto; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
 .map-panel {
   position: absolute; right: 12px; top: calc(100% - 3px);
   width: min(310px, 100% - 24px); max-height: min(52dvh, 420px);
@@ -619,7 +610,6 @@ summary::marker { color: var(--muted); }
   border: 1px solid var(--line); border-radius: 15px;
   box-shadow: 0 8px 28px rgb(var(--cast) / 16%);
 }
-#map-settings { left: min(140px, 10vw); width: min(204px, 85%); }
 #map-choices > strong { display: block; margin: 0 6px; font-size: 15px; }
 #flow-map #map-choices button {
   width: 100%; gap: 8px; justify-content: space-between; padding: 9px;
@@ -630,15 +620,6 @@ summary::marker { color: var(--muted); }
 .map-panel fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
 .map-panel fieldset:not(:first-child) { margin-top: 14px; }
 .map-panel legend { padding: 0 6px 6px; font-weight: 700; overflow-wrap: anywhere; }
-.map-panel label {
-  display: flex; align-items: center; gap: 10px; padding: 8px;
-  border-radius: 8px; cursor: pointer; overflow-wrap: anywhere;
-}
-.map-panel label:hover { background: var(--surface-soft); }
-.map-panel label:has(:checked) { background: var(--blue-soft); color: var(--blue); }
-.map-panel label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
-.map-panel input:focus-visible { outline: none; }
-.map-panel input { margin: 0; flex: none; accent-color: var(--blue); }
 .map-tools { display: flex; justify-content: space-between; }
 #map-camera p { margin: 10px 6px 0; color: var(--muted); }
 #map-notice { padding: 0 16px 10px; color: var(--muted); }
@@ -655,7 +636,7 @@ summary::marker { color: var(--muted); }
   position: absolute; height: 156px; border-radius: 18px; border: 2px solid var(--line-strong);
   background: var(--surface); box-shadow: 0 7px var(--line-strong), 0 20px 24px rgb(var(--cast) / 14%);
 }
-.map-sheet.here { background: var(--blue-soft); border-color: var(--blue); box-shadow: 0 7px var(--blue), 0 20px 24px rgb(var(--cast) / 18%); }
+.map-sheet.here { background: var(--current-sheet); border-color: var(--blue); box-shadow: 0 7px var(--blue), 0 20px 24px rgb(var(--cast) / 18%); }
 #flow-map .map-layer {
   position: absolute; background: transparent; border: 0; font-weight: 700;
   white-space: pre; text-overflow: ellipsis; overflow: hidden; max-width: 370px; font-size: 17px;
@@ -674,12 +655,11 @@ summary::marker { color: var(--muted); }
   content: attr(data-index); position: absolute; top: 50%; left: 6px; transform: translateY(-50%);
   font: bold 11px var(--mono); color: var(--muted);
 }
-#flow-map .map-step.arrived { border-color: var(--route); }
-#flow-map .map-step[aria-current] {
+#flow-map .map-step.map-destination {
   border-color: var(--route);
   box-shadow: inset 0 0 0 2px var(--route), 0 4px var(--line-strong);
 }
-.map-step[aria-current]::before {
+.map-step.map-destination::before {
   background: var(--route); color: var(--surface);
   min-width: 19px; line-height: 19px; text-align: center; border-radius: 50%;
 }
@@ -694,32 +674,23 @@ summary::marker { color: var(--muted); }
 }
 #map-world button:not(:disabled):hover { outline: 2px solid var(--blue); outline-offset: 1px; }
 .map-wire {
-  position: absolute; height: 6px; transform-origin: 0 50%; color: var(--wire); background: var(--wire);
+  position: absolute; height: 6px; transform-origin: 0 50%; color: var(--route); background: var(--route);
   pointer-events: none;
 }
-.map-wire.return .map-trail { background: repeating-linear-gradient(90deg, var(--route) 0 10px, transparent 10px 17px); }
-.map-wire.return { background: repeating-linear-gradient(90deg, var(--wire) 0 10px, transparent 10px 17px); }
+.map-wire.return { background: repeating-linear-gradient(90deg, var(--route) 0 10px, transparent 10px 17px); }
 .map-wire::after {
   content: ""; position: absolute; right: 0; top: -5px;
   border-left: 10px solid; border-block: 8px solid transparent;
 }
 .map-wire.call::after { right: 12%; }
 .map-wire.return::after { right: 43%; }
-.map-wire.arrived { color: var(--route); }
-.map-trail { height: 100%; background: var(--route); }
-.map-pulse {
-  position: absolute; width: 16px; height: 16px; top: -5px; margin-left: -8px;
-  background: var(--route); border-radius: 50%; box-shadow: 0 0 0 4px var(--surface);
-}
-:root[data-theme="dark"] #flow-map { --route: #fff; --wire: #aaa; }
+:root[data-theme="dark"] #flow-map { --route: #fff; --current-sheet: #505050; }
 @media (max-width: 600px) {
   .map-head { padding: 8px; gap: 2px; }
-  .map-head h2 { margin-right: 5px; font-size: 15px; }
+  .map-head h2 { font-size: 15px; }
   #flow-map .map-head button { padding-inline: 7px; }
 }
 @media (max-width: 460px) {
-  .map-head h2 span { position: absolute; clip-path: inset(50%); }
   #flow-map .map-head button { padding-inline: 5px; }
   .map-head { padding-inline: 5px; }
-  #map-progress { font-size: 11px; }
 }
