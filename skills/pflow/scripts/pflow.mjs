@@ -939,7 +939,7 @@ globalThis.pFlow = globalThis.pFlow || {};
 globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map()) {
   const flows = new Map(architecture.flows.map(flow => [flow.id, flow]));
   const layers = [], steps = [], forks = [];
-  let stop = '', column = 0;
+  let stop = '', column = 0, unknownTiming = false;
 
   // Prefer the shortest route to the call site the reader actually opened.
   function routeTo(flow, target) {
@@ -1002,7 +1002,10 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
         || edges.find(item => item.kind !== 'exception' && item.mode === 'sync') || edges[0];
       if (edges.length > 1) forks.push({ key, node, edge, edges, nodes, source: steps.indexOf(step), destination: steps.length });
       outcome = ['exception', 'return'].includes(edge.kind) ? edge.kind : undefined;
-      if (edge.mode !== 'sync' || ['send', 'receive'].includes(edge.kind)) {
+      // Process descriptions can specify a sequence without asserting call timing.
+      if (edge.mode === 'unknown' && ['next', 'branch'].includes(edge.kind)) {
+        unknownTiming = true;
+      } else if (edge.mode !== 'sync' || ['send', 'receive'].includes(edge.kind)) {
         stop = 'No confirmed synchronous order';
         return;
       }
@@ -1014,7 +1017,7 @@ globalThis.pFlow.planFlowMap = function (architecture, state, choices = new Map(
     stop = 'Missing step';
   }
   visit(flows.get(state.path[0].flowId), [], []);
-  return { layers, steps, forks, stop };
+  return { layers, steps, forks, stop, unknownTiming };
 };
 
 globalThis.pFlow.showFlowMap = function (architecture, state, open) {
@@ -1193,6 +1196,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     const notice = get('map-notice');
     notice.textContent = [
       !plan.layers.some(layer => layer.current) && 'Your 2D flow is outside this route.',
+      plan.unknownTiming && 'Documented sequence only. Execution timing is unknown.',
       plan.stop && 'Stops at: ' + plan.stop,
     ].filter(Boolean).join(' ');
     notice.hidden = !notice.textContent;
