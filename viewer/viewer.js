@@ -92,6 +92,8 @@ globalThis.pFlow = globalThis.pFlow || {};
     byId('flow-picker').disabled = !navigation || architecture.flows.length === 0;
     const flow = architecture.flows.find(item => item.id === state.flowId);
     const entry = architecture.entryPoints.find(item => item.id === state.entryId);
+    byId('open-map').hidden = !(state.path.length > 1 || flow?.nodes.some(node =>
+      node.expandFlowId && node.expandFlowId !== flow.id && architecture.flows.some(child => child.id === node.expandFlowId)));
     byId('navigation-back').disabled = !state.canBack;
     byId('navigation-forward').disabled = !state.canForward;
     byId('navigation-root').disabled = state.path.length <= 1;
@@ -138,6 +140,21 @@ globalThis.pFlow = globalThis.pFlow || {};
   byId('flow-picker').addEventListener('change', () => navigate(() => navigation.selectFlow(byId('flow-picker').value)));
   byId('navigation-back').addEventListener('click', () => navigate(() => navigation.back()));
   byId('navigation-forward').addEventListener('click', () => navigate(() => navigation.forward()));
+  byId('open-map').addEventListener('click', () => {
+    const state = navigation.getState();
+    globalThis.pFlow.showFlowMap(currentSample.architecture, state, (via, nodeId) => {
+      navigate(() => {
+        const shared = via.findIndex((id, i) => id !== state.path[i + 1]?.viaNodeId);
+        const depth = shared < 0 ? via.length : shared;
+        navigation.breadcrumb(depth);
+        for (const id of via.slice(depth)) navigation.openDetail(id);
+      });
+      if (nodeId) {
+        selectEntity({type: 'node', id: nodeId});
+        diagram.revealSelection();
+      }
+    });
+  });
   byId('navigation-root').addEventListener('click', () => navigate(() => navigation.root()));
   function openExplanationSection(name) {
     const disclosure = name === 'source' ? byId('evidence-disclosure') : name === 'details' ? byId('technical-disclosure') : name === 'summary' ? byId('summary-disclosure') : undefined;

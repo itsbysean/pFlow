@@ -18,7 +18,7 @@ const context = vm.createContext({});
 vm.runInContext(readFileSync(path.join(viewer, 'sample-data.js'), 'utf8'), context);
 vm.runInContext(readFileSync(path.join(viewer, 'sample-adapter.js'), 'utf8'), context);
 vm.runInContext(readFileSync(path.join(viewer, 'sample-documents.js'), 'utf8'), context);
-const runtimeFiles = ['sample-data.js', 'sample-documents.js', 'sample-adapter.js', 'graph-layout.js', 'diagram-viewport.js', 'tooltip.js', 'findings.js', 'diagram.js', 'flow-navigation.js', 'details-inspector.js', 'markdown.js', 'documentation-panel.js', 'search-navigation.js', 'layout.js', 'viewer.js', 'markdown-search.js', 'search.js'];
+const runtimeFiles = ['sample-data.js', 'sample-documents.js', 'sample-adapter.js', 'graph-layout.js', 'diagram-viewport.js', 'tooltip.js', 'findings.js', 'diagram.js', 'flow-navigation.js', 'flow-map.js', 'details-inspector.js', 'markdown.js', 'documentation-panel.js', 'search-navigation.js', 'layout.js', 'viewer.js', 'markdown-search.js', 'search.js'];
 const samples = JSON.parse(JSON.stringify(context.pFlowSamples));
 let browser;
 before(async () => {
@@ -1339,4 +1339,66 @@ test('generated evidence controls and snippet remain visible in the right docume
   assert.equal(await page.locator('#source-picker').evaluate(el => el === document.activeElement), true);
   assert.ok(await page.locator('#source-picker').evaluate(el => { const box = el.getBoundingClientRect(), header = document.querySelector('.app-header').getBoundingClientRect(); return box.top >= header.bottom && box.bottom < innerHeight; }));
   assert.ok(await page.locator('#source-snippet').evaluate(el => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom < innerHeight; }));
+});
+
+test('3D map rotates the nested route, plays branches and returns to the original 2D trail', async t => {
+  const page = await open(t);
+  await selectBundle(page, 'b-async');
+  assert.ok(await page.locator('#open-map').isHidden());
+  await selectBundle(page, 'a-sync');
+  await page.click('#open-map');
+  const cards = page.locator('.map-step');
+  assert.equal(await cards.count(), 10);
+  assert.equal(await page.locator('.map-wire.return').count(), 2);
+  assert.equal(await page.locator('.map-wire.call').count(), 2);
+  const depths = await page.locator('.map-sheet').evaluateAll(items =>
+    items.map(item => new DOMMatrix(getComputedStyle(item).transform).m43));
+  assert.equal(new Set(depths).size, 3);
+  const angle = await page.locator('#map-view').innerText();
+  await page.locator('#map-window').press('ArrowLeft');
+  assert.notEqual(await page.locator('#map-view').innerText(), angle);
+  await page.click('#map-fit');
+  assert.equal(await page.locator('#map-view').innerText(), angle);
+  await page.locator('#map-choices select').first().selectOption({label: 'invalid'});
+  assert.equal(await cards.count(), 9);
+  assert.equal(await cards.nth(6).innerText(), 'Return invalid input');
+  await page.locator('#map-choices select').first().selectOption({label: 'valid'});
+  await page.locator('#map-choices select').last().selectOption({index:1});
+  assert.deepEqual((await cards.allTextContents()).slice(-3),
+    ['Propagate request exception', 'Propagate exception', 'Propagate exception']);
+  await page.click('#map-play');
+  await page.waitForFunction(() => document.querySelector('.map-pulse').style.visibility === 'visible');
+  await page.click('#map-play');
+  assert.equal(await page.locator('#map-play').innerText(), 'Play');
+  await page.click('#map-reset');
+  await page.click('#map-next');
+  assert.equal(await page.locator('.map-step[aria-current]').innerText(), 'Invoke refresh component');
+  await cards.nth(5).click();
+  assert.equal(await page.locator('#workspace-title').innerText(), 'Read state');
+  await page.click('#open-map');
+  assert.match(await page.locator('.map-layer.here').innerText(), /Read state/);
+  await page.keyboard.press('Escape');
+  await page.click('#navigation-back');
+  assert.equal(await page.locator('#workspace-title').innerText(), 'Refresh component');
+});
+
+test('3D route keeps single-step returns separate and stops at loops or unknown ordering', () => {
+  const runtime = vm.createContext({});
+  vm.runInContext(readFileSync(path.join(viewer, 'flow-map.js'), 'utf8'), runtime);
+  const edge = {id:'e', from:'a', to:'b', kind:'return', mode:'sync'};
+  const parent = {id:'p', startNodeId:'a', nodes:[{id:'a', expandFlowId:'c'}, {id:'b'}], edges:[edge]};
+  const child = {id:'c', startNodeId:'x', nodes:[{id:'x'}], edges:[]};
+  const plan = () => runtime.pFlow.planFlowMap({flows:[parent,child]}, {path:[{flowId:'p'}]});
+  assert.equal(plan().steps.length, 3);
+  assert.equal(plan().steps[2].column, 1);
+  for (const mode of ['async','unknown']) {
+    edge.mode = mode;
+    assert.equal(plan().steps.length, 2);
+    assert.match(plan().stop, /synchronous/);
+  }
+  edge.mode = 'sync';
+  edge.to = 'a';
+  assert.match(plan().stop, /Loop/);
+  child.nodes[0].expandFlowId = 'p';
+  assert.match(plan().stop, /Recursive/);
 });
