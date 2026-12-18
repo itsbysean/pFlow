@@ -1,6 +1,11 @@
 version: 2.1
 
-# Validation only. GitHub Pages and release publishing are unchanged.
+# GitHub Pages stays on GitHub Actions.
+parameters:
+  publish-patch:
+    type: boolean
+    default: false
+
 jobs:
   pflow-verify:
     docker:
@@ -9,11 +14,10 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Install locked dependencies
-          command: npm ci --ignore-scripts
-      - run:
-          name: Install Chromium
-          command: npx --no-install playwright-core install --with-deps chromium
+          name: Install locked dependencies and Chromium
+          command: |
+            npm ci --ignore-scripts
+            npx --no-install playwright-core install --with-deps chromium
       - run:
           name: Run source and browser tests
           command: |
@@ -54,7 +58,79 @@ jobs:
           path: /tmp/pflow-release-rehearsal
           destination: release-rehearsal
 
+  pflow-release:
+    docker:
+      - image: cimg/node:24.22.1
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Verify the main source and prepare the patch
+          command: |
+            unset PFLOW_RELEASE_TOKEN
+            test "$CIRCLE_BRANCH" = main
+            test -z "${CIRCLE_TAG:-}"
+            git fetch --tags --no-recurse-submodules origin
+            node packaging/auto-release.mjs prepare
+            printf 'export RELEASE_TAG=v%s\n' "$(node -p 'require("./package.json").version')" >> "$BASH_ENV"
+      - run:
+          name: Build and verify release artifacts
+          command: |
+            unset PFLOW_RELEASE_TOKEN
+            npm ci --ignore-scripts
+            npx --no-install playwright-core install --with-deps chromium
+            export PFLOW_BROWSER_PATH="$(node --input-type=module -e 'import {chromium} from "playwright-core"; console.log(chromium.executablePath())')"
+            test -x "$PFLOW_BROWSER_PATH"
+            npm run publish:skill
+            npm test
+            npm run verify:skill
+            npm run build:release -- --tag "$RELEASE_TAG"
+            (cd dist && sha256sum -c pflow.zip.sha256)
+      - run:
+          name: Publish the verified patch to GitHub
+          command: |
+            test -n "$PFLOW_RELEASE_TOKEN"
+            command -v gh >/dev/null || (sudo apt-get update && sudo apt-get install -y gh)
+            scratch="$(mktemp -d)"
+            trap 'rm -rf "$scratch"' EXIT
+            export GH_TOKEN="$PFLOW_RELEASE_TOKEN" GH_REPO=itsbysean/pFlow
+            export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$scratch/git-askpass"
+            cat > "$GIT_ASKPASS" <<'ASKPASS'
+            #!/bin/sh
+            case "$1" in
+              *Username*) printf '%s\n' x-access-token ;;
+              *Password*) printf '%s\n' "$GH_TOKEN" ;;
+              *) exit 1 ;;
+            esac
+            ASKPASS
+            chmod 700 "$GIT_ASKPASS"
+            git remote set-url origin https://github.com/itsbysean/pFlow.git
+            git config --local credential.helper ''
+            node packaging/auto-release.mjs publish-git
+            if ! gh release view "$RELEASE_TAG" --json isDraft > "$scratch/release.json"; then
+              gh release create "$RELEASE_TAG" dist/pflow.zip dist/pflow.zip.sha256 --verify-tag --generate-notes --title "pFlow $RELEASE_TAG"
+              gh release view "$RELEASE_TAG" --json isDraft > "$scratch/release.json"
+            fi
+            test "$(jq -r .isDraft "$scratch/release.json")" = false
+            gh release download "$RELEASE_TAG" --pattern pflow.zip --pattern pflow.zip.sha256 --dir "$scratch/assets"
+            cmp dist/pflow.zip "$scratch/assets/pflow.zip"
+            cmp dist/pflow.zip.sha256 "$scratch/assets/pflow.zip.sha256"
+            (cd "$scratch/assets" && sha256sum -c pflow.zip.sha256)
+
 workflows:
   verify:
     jobs:
       - pflow-verify
+  publish-patch:
+    when:
+      and:
+        - << pipeline.parameters.publish-patch >>
+        - equal: [main, << pipeline.git.branch >>]
+    jobs:
+      - approve-patch-publication:
+          type: approval
+      - pflow-release:
+          requires:
+            - approve-patch-publication
+          context: pflow-release
+          serial-group: << pipeline.project.slug >>/pflow-main-release
