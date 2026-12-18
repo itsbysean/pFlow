@@ -1,0 +1,45 @@
+version: 2.1
+
+# Validation only. GitHub Pages and release publishing are unchanged.
+jobs:
+  pflow-verify:
+    docker:
+      - image: cimg/node:24.22.1
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Install locked dependencies
+          command: npm ci --ignore-scripts
+      - run:
+          name: Install Chromium
+          command: npx --no-install playwright-core install --with-deps chromium
+      - run:
+          name: Run source and browser tests
+          command: |
+            export PFLOW_BROWSER_PATH="$(node --input-type=module -e 'import {chromium} from "playwright-core"; console.log(chromium.executablePath())')"
+            test -x "$PFLOW_BROWSER_PATH"
+            npm test
+      - run:
+          name: Verify Skill and build the release package
+          command: |
+            npm run verify:skill
+            npm run build:release
+            (cd dist && sha256sum -c pflow.zip.sha256)
+      - run:
+          name: Validate website files without deploying
+          command: |
+            for file in index.html styles.css assets/site.js assets/favicon.svg demos/architecture/index.html demos/process/index.html; do
+              test -s "website/$file" || { echo "Missing or empty website/$file"; exit 1; }
+            done
+      - store_artifacts:
+          path: dist/pflow.zip
+          destination: pflow.zip
+      - store_artifacts:
+          path: dist/pflow.zip.sha256
+          destination: pflow.zip.sha256
+
+workflows:
+  verify:
+    jobs:
+      - pflow-verify
