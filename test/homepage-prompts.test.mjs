@@ -64,16 +64,20 @@ test('homepage demos offer node routes only for the nested example',async t=>{
  const previews=page.locator('.demo-preview-heading');
  for(const language of languages){
   await page.locator('[data-language="'+language+'"]').click();
-  assert.match(await previews.first().innerText(),/3D.*2 routes.*invalid/);
+  assert.match(await previews.first().innerText(),/3D.*invalid/);
   assert.match(await previews.last().innerText(),/2D/);
  }
  await page.locator('iframe[src*="/architecture/"]').scrollIntoViewIfNeeded();
  const architecture=page.frameLocator('iframe[src*="/architecture/"]');
  await architecture.locator('#open-map').click();
  assert.equal(await architecture.locator('.map-sheet').count(),3);
- await architecture.getByRole('button',{name:'2 routes for Input valid?'}).click();
+ assert.equal(await architecture.locator('.map-step:visible').count(),6);
+ await architecture.getByRole('button',{name:/^valid → Fetch state/}).click();
+ assert.equal(await architecture.locator('.map-step:visible').count(),7);
  await architecture.getByRole('button',{name:/invalid → Return invalid input/}).click();
  assert.equal(await architecture.locator('.map-destination').innerText(),'Return invalid input');
+ await architecture.locator('#map-expand').click();
+ assert.equal(await architecture.locator('.map-step:visible').count(),14);
  const processDemo=page.frameLocator('iframe[src*="/process/"]');
  await page.locator('iframe[src*="/process/"]').scrollIntoViewIfNeeded();
  await processDemo.locator('.diagram-node').first().waitFor();

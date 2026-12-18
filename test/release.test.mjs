@@ -57,10 +57,12 @@ test('extracted ZIP builds standalone HTML without development dependencies and 
  await page.click('#open-map');
  assert.equal(await page.locator('.map-sheet').count(),2);
  assert.match(await page.locator('#map-notice').innerText(), /timing/);
+ assert.equal(await page.locator('.map-sheet:visible').count(),1);
+ await page.getByRole('button',{name:/^complete → Prepare access/}).click();
  assert.ok(await page.locator('#flow-map').getByRole('button',{name:'Create an account'}).isVisible());
- await page.getByRole('button',{name:'2 routes for Details complete?'}).click();
  await page.getByRole('button',{name:/incomplete → Request missing details/}).click();
- assert.equal(await page.locator('.map-sheet').count(),1);
+ assert.equal(await page.locator('.map-sheet').count(),2);
+ assert.equal(await page.locator('.map-step.dim').filter({hasText:'Create an account'}).count(),1);
  assert.equal(await page.locator('.map-destination').innerText(),'Request missing details');
  assert.deepEqual(requests,[pathToFileURL(output).href,pathToFileURL(nested).href]);assert.deepEqual(errors,[]);
 });
