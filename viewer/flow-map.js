@@ -224,8 +224,12 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   get('map-notice').textContent = notices.join(' ');
   get('map-notice').hidden = !notices.length;
   world.replaceChildren();
-  let selected, drag, moved = false;
+  let selected, hovered, drag, moved = false;
   const touches = new Map();
+  const opened = new Set(), visible = new Set();
+  const expand = get('map-expand');
+  const branches = wires.filter(w => w.edge);
+  const closed = wire => wire.edge && !opened.has(wire);
   function highlight(item) {
     const lit = new Set();
     function walk(card, direction, endpoint) {
@@ -234,6 +238,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
         lit.add(c);
         for (const wire of c[direction]) {
           lit.add(wire);
+          if (closed(wire)) continue;
           if (!seen.has(wire[endpoint])) {
             seen.add(wire[endpoint]);
             queue.push(wire[endpoint]);
@@ -249,7 +254,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     for (const part of [...cards, ...wires]) {
       for (const el of [part.el, part.chip]) {
         if (!el) continue;
-        el.classList.toggle('dim', !!item && !lit.has(part));
+        el.classList.toggle('dim', !!item && !lit.has(part) && !closed(part));
         el.classList.toggle('lit', !!item && lit.has(part));
       }
       if (part.chip || part.node) (part.chip || part.el).setAttribute('aria-pressed', String(selected === part));
@@ -270,13 +275,24 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   }
   function control(item, kind, text) {
     const el = button(kind, text, () => {
+      if (closed(item)) {
+        opened.add(item);
+        reveal(item);
+      }
       selected = item === selected ? undefined : item;
       highlight(selected);
     });
-    el.onpointerenter = e => {
-      if (!drag && !selected && e.pointerType === 'mouse') highlight(item);
+    // A camera pan can move a card under a stationary pointer after Escape.
+    el.onpointermove = e => {
+      if (drag || selected || hovered === item || e.pointerType !== 'mouse') return;
+      if (!e.movementX && !e.movementY) return;
+      hovered = item;
+      highlight(item);
     };
-    el.onpointerleave = () => { if (!drag && !touches.size) highlight(selected); };
+    el.onpointerleave = () => {
+      hovered = undefined;
+      if (!drag && !touches.size) highlight(selected);
+    };
     el.onfocus = () => {
       if (!el.matches(':focus-visible') || touches.size) return;
       const box = el.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
@@ -326,6 +342,85 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     }
   }
 
+  // A join can be visible through one path while another incoming branch is closed.
+  // Keep expansion on the edge, independent of selection and camera position.
+  function reveal(trigger) {
+    const added = [], appearing = [];
+    const queue = new Set([cards[0]]);
+    for (const card of queue) {
+      if (!visible.has(card)) added.push(card.el);
+      visible.add(card);
+      for (const wire of card.outgoing) if (!closed(wire)) queue.add(wire.to);
+    }
+    for (const card of cards) card.el.hidden = !visible.has(card);
+    for (const sheet of sheets) {
+      const shown = sheet.cards.some(card => visible.has(card));
+      if (shown && sheet.el.hidden) appearing.push(sheet.el);
+      sheet.el.hidden = !shown;
+      if (!sheet.el.hidden) sheet.labelWidth = sheet.el.offsetWidth;
+    }
+    for (const wire of wires) {
+      const shown = visible.has(wire.from);
+      if (shown && wire.el.style.display === 'none') appearing.push(wire.el);
+      if (shown && !closed(wire) && wire.arrow.style.display === 'none') appearing.push(wire.arrow);
+      wire.el.style.display = shown ? '' : 'none';
+      wire.arrow.style.display = shown && !closed(wire) ? '' : 'none';
+      if (wire.chip) {
+        if (shown && wire.chip.hidden) added.push(wire.chip);
+        wire.chip.hidden = !shown;
+        wire.chip.setAttribute('aria-expanded', String(opened.has(wire)));
+      }
+    }
+    expand.hidden = !branches.length;
+    expand.disabled = opened.size === branches.length;
+    if (!trigger) return;
+    paint();
+    if (trigger === expand) fitVisible();
+    else if (added.length) bringIntoView(added, trigger.to.el);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const el of [...added, ...appearing]) el.animate([{opacity:0},{}], {duration:360, easing:'ease-out'});
+    }
+  }
+  function boundsOf(elements) {
+    const boxes = elements.map(el => el.getBoundingClientRect());
+    return { left:Math.min(...boxes.map(b => b.left)), right:Math.max(...boxes.map(b => b.right)),
+      top:Math.min(...boxes.map(b => b.top)), bottom:Math.max(...boxes.map(b => b.bottom)) };
+  }
+  function bringIntoView(added, destination) {
+    const box = boundsOf(added), view = viewport.getBoundingClientRect();
+    const target = destination.getBoundingClientRect();
+    function shift(lo, hi, min, max, near, far) {
+      if (hi-lo > max-min) { lo = near; hi = far; }
+      if (hi-lo > max-min) return (min+max-lo-hi)/2;
+      return Math.max(min-lo, Math.min(0, max-hi));
+    }
+    const previous = world.style.transform;
+    panX += shift(box.left,box.right,view.left+12,view.right-12,target.left,target.right);
+    panY += shift(box.top,box.bottom,view.top+12,view.bottom-12,target.top,target.bottom);
+    paint();
+    if (previous !== world.style.transform && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      world.animate([{transform:previous},{transform:world.style.transform}], {duration:320,easing:'ease-out'});
+    }
+  }
+  function fitVisible() {
+    const view = viewport.getBoundingClientRect();
+    const box = boundsOf([...world.querySelectorAll('button:not([hidden])')]);
+    const factor = Math.min((view.width-32)/(box.right-box.left), (view.height-36)/(box.bottom-box.top), 1/(zoom*fit));
+    const dx = (view.left+view.right-box.left-box.right)/2;
+    const dy = (view.top+view.bottom-box.top-box.bottom)/2;
+    zoom *= factor;
+    panX = (panX+dx)*factor;
+    panY = (panY+dy)*factor;
+    paint();
+  }
+  expand.onclick = () => {
+    for (const wire of branches) opened.add(wire);
+    selected = undefined;
+    reveal(expand);
+    highlight();
+    viewport.focus({preventScroll:true});
+  };
+
   // Perspective projection of a single XYZ scene. Text faces the camera.
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   let yaw, pitch, zoom, panX, panY, fit, centerX, centerY;
@@ -345,6 +440,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     el.style.zIndex = String(Math.round(distance + depth));
   }
   function paint() {
+    for (const motion of world.getAnimations()) motion.cancel();
     const scale = zoom*fit;
     world.style.setProperty('--tilt', Math.sin(yaw)*Math.cos(pitch)*22 + 'deg');
     for (const card of cards) {
@@ -357,6 +453,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       place(sheet.el, p.x - 92*p.s + sheet.labelWidth/2 - (first.incoming.length ? 150*p.s : 0), p.y - 67*p.s, p.s, distance);
     }
     for (const wire of wires) {
+      if (!visible.has(wire.from)) continue;
       const a = wire.from.p, b = wire.to.p;
       const dx = b.x-a.x, dy = b.y-a.y;
       const horizontal = wire.edge ? Math.abs(dx) > 180*scale : Math.abs(dx) > Math.abs(dy)*.85;
@@ -374,14 +471,15 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       const start = horizontal && wire.chip ? a.x + dir*84*a.s : a.x;
       const tx = x-(horizontal ? dir*68 : wire.offset)*b.s;
       const ty = y-(horizontal ? wire.offset : dir*32)*b.s;
-      const path = wire.offset
+      const path = closed(wire) ? 'C'+[route[0],a.y,route[2],ty,tx,ty].join(' ') : wire.offset
         ? 'Q'+[tx,a.y,tx,ty].join(' ')+' T'+x+' '+y
         : 'C'+route.join(' ');
       wire.el.setAttribute('d', 'M'+start+' '+a.y+' '+path);
       wire.arrow.setAttribute('transform', 'translate('+x+' '+y+') rotate('+(horizontal ? dir>0?0:180 : dir*90)+') scale('+scale+')');
       if (wire.chip) {
-        place(wire.chip, tx, ty, b.s, distance);
-        wire.chip.style.setProperty('--tap-size', Math.min(112,44/b.s)+'px');
+        const chipScale = Math.min(b.s*1.24, Math.max(b.s, .52));
+        place(wire.chip, tx, ty, chipScale, distance);
+        wire.chip.style.setProperty('--tap-size', Math.min(108,44/chipScale)+'px');
       }
     }
     world.style.transform = 'translate('+panX+'px,'+panY+'px)';
@@ -403,6 +501,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       panX = previous.panX; panY = previous.panY;
     }
     paint();
+    if (!preserve) fitVisible();
   }
   function magnify(factor, x=0, y=0) {
     const old = zoom;
@@ -448,7 +547,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     if (!gesture.pan && zoom > 1) {
       // Keep the local area in view when rotating a magnified diagram.
       let best = Infinity;
-      for (const card of cards) {
+      for (const card of visible) {
         const p = project(card);
         const dx = (p.x-centerX)*fit*zoom + panX + cx - a.x;
         const dy = (p.y-centerY)*fit*zoom + panY + cy - a.y;
@@ -547,6 +646,14 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     touches.clear();
   };
   dialog.showModal();
+  // If the map starts inside a detail, expose the path to the reader's location.
+  let current = cards.find(card => card.sheet.current);
+  while (current?.incoming.length) {
+    const wire = current.incoming[0];
+    if (wire.edge) opened.add(wire);
+    current = wire.from;
+  }
+  reveal();
   highlight();
   reset();
   observer.observe(viewport);

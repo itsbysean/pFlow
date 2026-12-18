@@ -681,3 +681,14 @@ summary::marker { color: var(--muted); }
   .map-head h2 { font-size:13px; line-height:1.05; }
   #flow-map .map-head { gap:0; padding:6px 3px; }
 }
+#flow-map #map-expand { background:var(--blue-soft); color:var(--blue); }
+#map-world .map-option[aria-expanded=false] { border:2px dashed var(--blue); }
+#map-world .map-option[aria-expanded=false] span::before { content:"+ "; font-weight:800; }
+@media(max-width:520px){
+  #map-title span { display:none; }
+  #flow-map .map-head #map-expand { padding-inline:7px; font-size:12px; }
+  #flow-map .map-head { gap:0; padding-inline:4px; }
+}
+@media(max-width:355px) and (pointer:coarse) {
+  #flow-map .map-head button { min-width:38px; }
+}

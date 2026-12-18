@@ -71,8 +71,13 @@ test('homepage demos offer node routes only for the nested example',async t=>{
  const architecture=page.frameLocator('iframe[src*="/architecture/"]');
  await architecture.locator('#open-map').click();
  assert.equal(await architecture.locator('.map-sheet').count(),3);
+ assert.equal(await architecture.locator('.map-step:visible').count(),6);
+ await architecture.getByRole('button',{name:/^valid → Fetch state/}).click();
+ assert.equal(await architecture.locator('.map-step:visible').count(),7);
  await architecture.getByRole('button',{name:/invalid → Return invalid input/}).click();
  assert.equal(await architecture.locator('.map-destination').innerText(),'Return invalid input');
+ await architecture.locator('#map-expand').click();
+ assert.equal(await architecture.locator('.map-step:visible').count(),14);
  const processDemo=page.frameLocator('iframe[src*="/process/"]');
  await page.locator('iframe[src*="/process/"]').scrollIntoViewIfNeeded();
  await processDemo.locator('.diagram-node').first().waitFor();

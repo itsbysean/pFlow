@@ -1348,6 +1348,9 @@ test('3D map rotates the nested route, shows branches and returns to the origina
   await selectBundle(page, 'a-sync');
   await page.click('#open-map');
   const cards = page.locator('.map-step');
+  assert.equal(await page.locator('.map-step:visible').count(), 6);
+  assert.equal(await page.locator('.map-option:visible').count(), 2);
+  assert.equal(await page.locator('.map-wire.return:visible').count(), 0);
   assert.equal(await cards.count(), 14);
   assert.equal(await page.locator('.map-wire.return').count(), 5);
   assert.equal(await page.locator('.map-wire.call').count(), 2);
@@ -1392,13 +1395,26 @@ test('3D map rotates the nested route, shows branches and returns to the origina
   assert.equal(await page.locator('.map-branch-source').innerText(),'Input valid?');
   assert.equal(await page.locator('.map-destination').innerText(),'Return invalid input');
   assert.equal(await page.locator('.map-step.lit').count(),9);
+  const valid = page.getByRole('button',{name:/^valid → Fetch state/});
+  await valid.click();
+  assert.equal(await page.locator('.map-step:visible').count(),10);
+  assert.equal(await page.locator('.map-option:visible').count(),4);
+  assert.ok(await page.locator('.map-step').filter({hasText:'Return invalid input'}).isVisible());
   await page.getByRole('button',{name:/exception → Propagate request exception/}).click();
   assert.equal(await page.locator('.map-step.lit').count(),10);
   assert.equal(await page.locator('.map-step.dim').filter({hasText:'Return result'}).count(),2);
   assert.deepEqual(await positions(),initialLayout);
+  await page.getByRole('button',{name:/^return → Return state/}).click();
+  assert.equal(await page.locator('.map-step:visible').count(),14);
+  assert.equal(await page.locator('.map-wire:visible').count(),14);
+  assert.ok(await page.locator('#map-expand').isDisabled());
+  await invalid.click();
+  assert.equal(await page.locator('.map-step:visible').count(),14);
+  assert.deepEqual(await positions(),initialLayout);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.map-step.dim').count(),0);
   assert.match(await page.locator('.map-sheet.here').innerText(), /Refresh command/);
+  await page.click('#map-fit');
   await cards.nth(5).dblclick();
   assert.equal(await page.locator('#workspace-title').innerText(), 'Read state');
   await page.click('#open-map');
@@ -1466,8 +1482,8 @@ test('3D controls stay on one line and branches are keyboard accessible on narro
   const bar = page.locator('.map-head');
   assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 60));
   assert.deepEqual(await bar.locator('button:visible').evaluateAll(items => items.map(el => el.id)),
-    ['map-out', 'map-in', 'map-fit', 'map-close']);
-  await page.locator('.map-option').first().press('Enter');
+    ['map-expand', 'map-out', 'map-in', 'map-fit', 'map-close']);
+  await page.locator('.map-option:visible').first().press('Enter');
   assert.equal(await page.locator('.map-option[aria-pressed=true]').count(),1);
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('#flow-map').isVisible());
@@ -1485,11 +1501,15 @@ test('a 12-way branch keeps every choice on the map', async t => {
     }
   });
   await page.click('#open-map');
-  assert.equal(await page.locator('.map-option').count(),14);
+  assert.equal(await page.locator('.map-option:visible').count(),12);
   const last = page.getByRole('button', {name:/Case 12 → Result 12/});
   await last.click();
   assert.equal(await page.locator('.map-destination').innerText(),'Result 12');
-  assert.equal(await page.locator('.map-option').count(),14);
+  assert.equal(await page.locator('.map-option:visible').count(),12);
+  await page.click('#map-expand');
+  assert.equal(await page.locator('.map-option:visible').count(),14);
+  assert.equal(await page.locator('.map-step:visible').count(),24);
+  assert.equal(await page.locator('.map-step.dim').count(),0);
 });
 
 test('3D transfers open the destination flow at its named step in 2D', async t => {

@@ -35,7 +35,9 @@ for(const name of ['code','onboarding','deployment'])test(`${name}: clean instal
    await page.getByRole('button', {name:/invalid → Return invalid input/}).click();
    assert.equal(await page.locator('.map-destination').innerText(), 'Return invalid input');
    await page.keyboard.press('Escape');
+   await page.locator('#map-world').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
    assert.equal(await page.locator('.map-step.dim').count(), 0);
+   assert.equal(await page.locator('.map-step:visible').count(), 9);
    assert.ok(await page.locator('#flow-map').isVisible());
    await page.keyboard.press('Escape');
    assert.ok(await page.locator('#flow-map').isHidden());
