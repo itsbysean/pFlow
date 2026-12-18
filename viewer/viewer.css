@@ -622,7 +622,7 @@ summary::marker { color: var(--muted); }
   border-top:1px solid var(--line); user-select:none; cursor:grab; isolation:isolate;
 }
 #map-window:active {cursor:grabbing}
-#map-world {position:absolute; left:50%; top:50%; width:0; height:0}
+#map-world {--tilt:-1.65deg; position:absolute; left:50%; top:50%; width:0; height:0}
 #map-world svg {position:absolute; width:1px; height:1px; overflow:visible; pointer-events:none}
 #map-world button {position:absolute; top:0; left:0; transition:opacity .16s, box-shadow .16s, border-color .16s}
 #flow-map .map-sheet {

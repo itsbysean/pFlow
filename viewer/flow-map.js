@@ -423,29 +423,73 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
 
   // Perspective projection of a single XYZ scene. Text faces the camera.
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  let yaw, pitch, zoom, panX, panY, fit, centerX, centerY;
+  const degrees = 180/Math.PI;
+  const home = new DOMMatrix().rotate(.66*degrees,0,0).rotate(-.095*degrees);
+  const placements = new WeakMap();
+  let orientation, zoom, panX, panY, fit, centerX, centerY;
   const span = axis => Math.max(0,...cards.map(c => c[axis])) - Math.min(0,...cards.map(c => c[axis]));
   const width = span('x'), height = span('y'), depth = span('z');
   const distance = Math.max(2200, Math.hypot(width,height,depth) * 3.6);
   function project(card) {
-    const x = card.x-width/2, y = card.y-height/2, z = card.z+depth/2;
-    const u = x*Math.cos(yaw) - y*Math.sin(yaw);
-    const v = x*Math.sin(yaw) + y*Math.cos(yaw);
-    const d = v*Math.sin(pitch) + z*Math.cos(pitch);
-    const scale = distance/(distance-d);
-    return { x:u*scale, y:(v*Math.cos(pitch)-z*Math.sin(pitch))*scale, d, scale };
+    const point = orientation.transformPoint({x:card.x-width/2, y:card.y-height/2, z:card.z+depth/2});
+    const scale = distance/(distance-point.z);
+    return { x:point.x*scale, y:point.y*scale, d:point.z, scale };
+  }
+  // Keep the original grab point fixed, even when the gesture starts off center.
+  function grab(x, y, target) {
+    const rect = world.getBoundingClientRect();
+    const localX = x-rect.left, localY = y-rect.top;
+    const button = target.closest('button');
+    const start = placements.get(button);
+    const bounds = viewport.getBoundingClientRect();
+    const base = { orientation, x:x-bounds.left-bounds.width/2, y:y-bounds.top-bounds.height/2 };
+    if (start) {
+      // Labels face the camera. Preserve the exact position within the label.
+      return { ...base, button, u:(localX-start.x)/start.scale, v:(localY-start.y)/start.scale };
+    }
+    // Empty space has no unique depth. Use the closest layer's depth only,
+    // then unproject the pointer itself instead of snapping to a card center.
+    let nearest = Infinity, depthAtPointer = 0;
+    for (const card of visible) {
+      const delta = Math.hypot(card.p.x-localX, card.p.y-localY);
+      if (delta < nearest) { nearest = delta; depthAtPointer = card.p.d; }
+    }
+    const inverseScale = 1-depthAtPointer/distance;
+    const point = orientation.inverse().transformPoint({
+      x:(localX/(fit*zoom)+centerX)*inverseScale,
+      y:(localY/(fit*zoom)+centerY)*inverseScale,
+      z:depthAtPointer,
+    });
+    return { ...base, point };
+  }
+  function orbit(anchor, dx, dy) {
+    const speed = .005*degrees / Math.sqrt(Math.max(1,zoom));
+    // Compose in screen space so horizontal drags turn about Y and vertical drags about X.
+    orientation = new DOMMatrix().rotate(-dy*speed,dx*speed,0).multiply(anchor.orientation);
+  }
+  function pin(anchor) {
+    if (anchor.button) {
+      const p = placements.get(anchor.button);
+      panX = anchor.x - p.x - anchor.u*p.scale;
+      panY = anchor.y - p.y - anchor.v*p.scale;
+    } else {
+      const p = orientation.transformPoint(anchor.point);
+      const scale = distance/Math.max(distance*.25, distance-p.z);
+      panX = anchor.x - (p.x*scale-centerX)*fit*zoom;
+      panY = anchor.y - (p.y*scale-centerY)*fit*zoom;
+    }
   }
   function place(el, x, y, scale, depth) {
+    placements.set(el, {x,y,scale});
     el.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) scale(' + scale + ')' + (el.classList.contains('map-step') ? ' rotate(var(--tilt))' : '');
     el.style.zIndex = String(Math.round(distance + depth));
   }
-  function paint() {
+  function paint(anchor) {
     for (const motion of world.getAnimations()) motion.cancel();
     const scale = zoom*fit;
-    world.style.setProperty('--tilt', Math.sin(yaw)*Math.cos(pitch)*22 + 'deg');
     for (const card of cards) {
       const p = project(card);
-      card.p = {x:(p.x-centerX)*scale, y:(p.y-centerY)*scale, s:p.scale*scale};
+      card.p = {x:(p.x-centerX)*scale, y:(p.y-centerY)*scale, s:p.scale*scale, d:p.d};
       place(card.el, card.p.x, card.p.y, card.p.s, p.d);
     }
     for (const sheet of sheets) {
@@ -482,11 +526,12 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
         wire.chip.style.setProperty('--tap-size', Math.min(108,44/chipScale)+'px');
       }
     }
+    if (anchor) pin(anchor);
     world.style.transform = 'translate('+panX+'px,'+panY+'px)';
   }
   function reset(preserve = false) {
-    const previous = { pitch, yaw, scale: fit*zoom, panX, panY };
-    pitch = .66; yaw = -.095; zoom = 1; panX = panY = 0;
+    const previous = { orientation, scale: fit*zoom, panX, panY };
+    orientation = home; zoom = 1; panX = panY = 0;
     for (const sheet of sheets) sheet.labelWidth = sheet.el.offsetWidth;
     const points = cards.map(project);
     const xs = points.map(p => p.x), ys = points.map(p => p.y);
@@ -496,7 +541,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     centerY = (top+bottom)/2;
     fit = Math.min(1, viewport.clientWidth/(right-left), viewport.clientHeight/(bottom-top));
     if (preserve && previous.scale) {
-      pitch = previous.pitch; yaw = previous.yaw;
+      orientation = previous.orientation;
       zoom = previous.scale / fit;
       panX = previous.panX; panY = previous.panY;
     }
@@ -543,24 +588,18 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       return;
     }
     // After a pinch, the remaining finger can keep panning until it lifts.
-    gesture = { x:a.x, y:a.y, panX, panY, yaw, pitch, pan:moved || panButton.getAttribute('aria-pressed') === 'true' };
-    if (!gesture.pan && zoom > 1) {
-      // Keep the local area in view when rotating a magnified diagram.
-      let best = Infinity;
-      for (const card of visible) {
-        const p = project(card);
-        const dx = (p.x-centerX)*fit*zoom + panX + cx - a.x;
-        const dy = (p.y-centerY)*fit*zoom + panY + cy - a.y;
-        if (dx*dx+dy*dy < best) {
-          best = dx*dx+dy*dy;
-          gesture.pivot = { card, p };
-        }
-      }
-    }
+    const pan = moved || panButton.getAttribute('aria-pressed') === 'true';
+    gesture = { x:a.x, y:a.y, panX, panY, pan, anchor:pan ? null : grab(a.x,a.y,a.target) };
+  }
+  function flushTouch() {
+    if (!frame) return;
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    paint(gesture?.anchor);
   }
   function touchMove(e) {
     if (!touches.has(e.pointerId)) return;
-    touches.set(e.pointerId, {x:e.clientX,y:e.clientY});
+    touches.set(e.pointerId, {x:e.clientX,y:e.clientY,target:e.target});
     const [a,b] = touches.values(), g = gesture;
     if (b) {
       zoom = clamp(g.zoom * Math.hypot(b.x-a.x,b.y-a.y)/g.distance, .45, Math.max(6,2/fit));
@@ -573,22 +612,16 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       if (g.pan) {
         panX = g.panX + dx; panY = g.panY + dy;
       } else {
-        const speed = .005 / Math.sqrt(Math.max(1,zoom));
-        yaw = g.yaw + dx*speed;
-        pitch = clamp(g.pitch-dy*speed,-1.52,1.52);
-        if (g.pivot) {
-          const p = project(g.pivot.card);
-          panX = g.panX + (g.pivot.p.x-p.x)*fit*zoom;
-          panY = g.panY + (g.pivot.p.y-p.y)*fit*zoom;
-        }
+        orbit(g.anchor, dx, dy);
       }
     }
-    if (!frame) frame = requestAnimationFrame(() => { frame = undefined; paint(); });
+    if (!frame) frame = requestAnimationFrame(flushTouch);
   }
   viewport.onpointerdown = e => {
     if (e.pointerType === 'touch') {
+      flushTouch();
       if (!touches.size) moved = false;
-      touches.set(e.pointerId, {x:e.clientX,y:e.clientY});
+      touches.set(e.pointerId, {x:e.clientX,y:e.clientY,target:e.target});
       // Capture on the original button so a tap still activates that button.
       e.target.setPointerCapture(e.pointerId);
       beginGesture();
@@ -599,6 +632,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     moved = false;
     drag = { x:e.clientX, y:e.clientY, id:e.pointerId, pan:e.shiftKey || e.button !== 0 };
     if (drag.pan) viewport.setPointerCapture(e.pointerId);
+    else drag.anchor = grab(drag.x,drag.y,e.target);
   };
   viewport.onpointermove = e => {
     if (e.pointerType === 'touch') return touchMove(e);
@@ -608,12 +642,14 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     if (!moved) highlight(selected);
     moved = true;
     viewport.setPointerCapture(e.pointerId);
-    if (drag.pan) { panX += dx; panY += dy; }
-    else { yaw += dx*.005; pitch = clamp(pitch-dy*.005,-1.52,1.52); }
-    drag.x = e.clientX; drag.y = e.clientY;
-    paint();
+    if (drag.pan) {
+      panX += dx; panY += dy;
+      drag.x = e.clientX; drag.y = e.clientY;
+    } else orbit(drag.anchor, dx, dy);
+    paint(drag.anchor);
   };
   viewport.onpointerup = viewport.onpointercancel = viewport.onlostpointercapture = e => {
+    if (touches.has(e.pointerId)) flushTouch();
     if (touches.delete(e.pointerId)) beginGesture();
     if (drag?.id === e.pointerId) drag = undefined;
   };
@@ -625,7 +661,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     if (!delta) return;
     e.preventDefault();
     if (e.shiftKey) { panX -= delta[0]*50; panY -= delta[1]*50; }
-    else { yaw += delta[0]*.09; pitch = clamp(pitch-delta[1]*.09,-1.52,1.52); }
+    else orientation = new DOMMatrix().rotate(-delta[1]*5,delta[0]*5,0).multiply(orientation);
     paint();
   };
   dialog.onkeydown = e => {
@@ -635,7 +671,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   const observer = new ResizeObserver(() => {
     const next = viewport.clientWidth + 'x' + viewport.clientHeight;
     if (size && size !== next) {
-      reset(zoom !== 1 || panX !== 0 || panY !== 0 || yaw !== -.095 || pitch !== .66);
+      reset(zoom !== 1 || panX !== 0 || panY !== 0 || orientation !== home);
       beginGesture();
     }
     size = next;

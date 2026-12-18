@@ -1476,6 +1476,41 @@ test('3D wheel anchors the cursor, drag rotates, and right or middle drag pans w
   assert.equal(await world.locator('.dim').count(),0);
 });
 
+test('3D drag anchors the grabbed part of a card at any zoom', async t => {
+  const page = await open(t);
+  await page.click('#open-map');
+  const cards = page.locator('.map-step:visible');
+  const target = cards.filter({hasText:'Input valid?'});
+  const point = async () => {
+    const box = await target.boundingBox();
+    return {x:box.x+box.width*.72, y:box.y+box.height*.32};
+  };
+  for (const zoom of [false,true]) {
+    await page.click('#map-fit');
+    if (zoom) {
+      const at = await point();
+      await page.mouse.move(at.x,at.y);
+      const width = (await target.boundingBox()).width;
+      await page.mouse.wheel(0,-200);
+      await page.waitForFunction(w => document.querySelector('.map-step[data-kind=decision]').getBoundingClientRect().width > w,width);
+      await page.mouse.down({button:'right'});
+      await page.mouse.move(at.x-40,at.y-60,{steps:4});
+      await page.mouse.up({button:'right'});
+    }
+    for (const [dx,dy] of [[95,0],[0,-75]]) {
+      const start = await point(), peer = await cards.first().boundingBox();
+      await page.mouse.move(start.x,start.y);
+      await page.mouse.down();
+      await page.mouse.move(start.x+dx,start.y+dy,{steps:5});
+      await page.mouse.up();
+      const end = await point();
+      assert.ok(Math.hypot(end.x-start.x,end.y-start.y)<1.5);
+      const other = await cards.first().boundingBox();
+      assert.ok(Math.abs(dx ? other.x-peer.x : other.y-peer.y)>5);
+    }
+  }
+});
+
 test('3D controls stay on one line and branches are keyboard accessible on narrow screens', async t => {
   const page = await open(t, 320);
   await page.click('#open-map');
@@ -1573,10 +1608,28 @@ test('touch map combines pinch and pan, changes fingers without jumping and pres
   await page.tap('#map-fit');
   await touch('touchStart',[x,y]);
   await touch('touchMove',[x+50,y-30]);
-  assert.notDeepEqual(await center(),before);
+  const rotated = await center();
+  near(rotated.x,before.x);
+  near(rotated.y,before.y);
+  assert.notEqual(rotated.width,before.width);
   await touch('touchCancel');
   await page.tap('#map-fit');
   assert.deepEqual(await center(),before);
+  await touch('touchStart',[x-40,y],[x+40,y]);
+  await touch('touchMove',[x-115,y-45],[x+45,y-45]);
+  await touch('touchEnd');
+  const closeUp = await center();
+  const grabX = Math.round(closeUp.x+closeUp.width/4), grabY = Math.round(closeUp.y);
+  await touch('touchStart',[grabX,grabY]);
+  await touch('touchMove',[grabX-55,grabY+70]);
+  const turned = await center();
+  near(turned.x+turned.width/4,grabX);
+  near(turned.y,grabY);
+  await touch('touchStart',[grabX-55,grabY+70],[grabX+35,grabY+70]);
+  await touch('touchMove',[grabX-65,grabY+70],[grabX+45,grabY+70]);
+  assert.ok((await center()).width > turned.width);
+  await touch('touchEnd');
+  await page.tap('#map-fit');
   await page.tap('#map-pan');
   await touch('touchStart',[x,y]);
   await touch('touchMove',[x+45,y-65]);
