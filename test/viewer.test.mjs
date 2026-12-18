@@ -1465,7 +1465,7 @@ test('3D controls stay on one line and branches are keyboard accessible on narro
   await page.click('#open-map');
   const bar = page.locator('.map-head');
   assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 60));
-  assert.deepEqual(await bar.locator('button').evaluateAll(items => items.map(el => el.id)),
+  assert.deepEqual(await bar.locator('button:visible').evaluateAll(items => items.map(el => el.id)),
     ['map-out', 'map-in', 'map-fit', 'map-close']);
   await page.locator('.map-option').first().press('Enter');
   assert.equal(await page.locator('.map-option[aria-pressed=true]').count(),1);
@@ -1514,4 +1514,60 @@ test('3D transfers open the destination flow at its named step in 2D', async t =
   await page.locator('.map-destination').dblclick();
   assert.equal(await page.locator('#workspace-title').innerText(), 'Destination');
   assert.equal(await page.locator('.diagram-node.is-selected').getAttribute('data-node-id'), 'node_transfer_1');
+});
+
+test('touch map combines pinch and pan, changes fingers without jumping and preserves taps', async t => {
+  const page = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+  t.after(() => page.close());
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(pathToFileURL(path.join(viewer,'index.html')).href);
+  await page.tap('#open-map');
+  const session = await page.context().newCDPSession(page);
+  const touch = async (type, ...points) => {
+    const touchPoints = points.map(([x,y],id) => ({x,y,id}));
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  };
+  const card = page.locator('.map-step').filter({hasText:'Input valid?'});
+  const center = async () => {
+    const {x,y,width,height} = await card.boundingBox();
+    return {x:x+width/2,y:y+height/2,width};
+  };
+  const near = (actual, expected) => assert.ok(Math.abs(actual-expected)<2, actual+' vs '+expected);
+  const before = await center();
+  const x = Math.round(before.x), y = Math.round(before.y);
+  await touch('touchStart',[x-40,y],[x+40,y]);
+  await touch('touchMove',[x-60,y-50],[x+100,y-50]);
+  const zoomed = await center();
+  near(zoomed.width, before.width*2);
+  near(zoomed.x, before.x+20);
+  near(zoomed.y, before.y-50);
+  await touch('touchMove',[x-80,y-20],[x+80,y-20]);
+  const panned = await center();
+  near(panned.x,zoomed.x-20);
+  near(panned.y,zoomed.y+30);
+  near(panned.width,zoomed.width);
+  await touch('touchEnd');
+  assert.equal(await page.locator('#map-world [aria-pressed=true]').count(),0);
+  await page.tap('#map-fit');
+  await touch('touchStart',[x,y]);
+  await touch('touchMove',[x+50,y-30]);
+  assert.notDeepEqual(await center(),before);
+  await touch('touchCancel');
+  await page.tap('#map-fit');
+  assert.deepEqual(await center(),before);
+  await page.tap('#map-pan');
+  await touch('touchStart',[x,y]);
+  await touch('touchMove',[x+45,y-65]);
+  await touch('touchEnd');
+  const shifted = await center();
+  near(shifted.x,before.x+45);
+  near(shifted.y,before.y-65);
+  near(shifted.width,before.width);
+  await page.tap('#map-pan');
+  await page.tap('#map-fit');
+  await page.locator('.map-option').filter({hasText:'invalid'}).tap();
+  assert.equal(await page.locator('.map-destination').innerText(),'Return invalid input');
+  assert.deepEqual(errors,[]);
 });

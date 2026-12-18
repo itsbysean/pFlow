@@ -225,6 +225,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   get('map-notice').hidden = !notices.length;
   world.replaceChildren();
   let selected, drag, moved = false;
+  const touches = new Map();
   function highlight(item) {
     const lit = new Set();
     function walk(card, direction, endpoint) {
@@ -275,8 +276,9 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     el.onpointerenter = e => {
       if (!drag && !selected && e.pointerType === 'mouse') highlight(item);
     };
-    el.onpointerleave = () => { if (!drag) highlight(selected); };
+    el.onpointerleave = () => { if (!drag && !touches.size) highlight(selected); };
     el.onfocus = () => {
+      if (!el.matches(':focus-visible') || touches.size) return;
       const box = el.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
       if (box.left < bounds.left || box.right > bounds.right || box.top < bounds.top || box.bottom > bounds.bottom) {
         panX += bounds.left + bounds.width/2 - box.left - box.width/2;
@@ -317,6 +319,9 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
       const alternatives = wire.to.incoming.filter(other => other.edge);
       wire.offset = (alternatives.indexOf(wire) - (alternatives.length - 1)/2)*50;
       wire.chip = control(wire, 'map-option', label);
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      wire.chip.replaceChildren(caption);
       wire.chip.setAttribute('aria-label', label + ' → ' + wire.to.node.label);
     }
   }
@@ -374,11 +379,15 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
         : 'C'+route.join(' ');
       wire.el.setAttribute('d', 'M'+start+' '+a.y+' '+path);
       wire.arrow.setAttribute('transform', 'translate('+x+' '+y+') rotate('+(horizontal ? dir>0?0:180 : dir*90)+') scale('+scale+')');
-      if (wire.chip) place(wire.chip, tx, ty, b.s, distance);
+      if (wire.chip) {
+        place(wire.chip, tx, ty, b.s, distance);
+        wire.chip.style.setProperty('--tap-size', Math.min(112,44/b.s)+'px');
+      }
     }
     world.style.transform = 'translate('+panX+'px,'+panY+'px)';
   }
-  function reset() {
+  function reset(preserve = false) {
+    const previous = { pitch, yaw, scale: fit*zoom, panX, panY };
     pitch = .66; yaw = -.095; zoom = 1; panX = panY = 0;
     for (const sheet of sheets) sheet.labelWidth = sheet.el.offsetWidth;
     const points = cards.map(project);
@@ -388,6 +397,11 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     centerX = (left+right)/2;
     centerY = (top+bottom)/2;
     fit = Math.min(1, viewport.clientWidth/(right-left), viewport.clientHeight/(bottom-top));
+    if (preserve && previous.scale) {
+      pitch = previous.pitch; yaw = previous.yaw;
+      zoom = previous.scale / fit;
+      panX = previous.panX; panY = previous.panY;
+    }
     paint();
   }
   function magnify(factor, x=0, y=0) {
@@ -397,7 +411,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     panY = y + (panY-y)*zoom/old;
     paint();
   }
-  get('map-fit').onclick = reset;
+  get('map-fit').onclick = () => reset();
   get('map-in').onclick = () => magnify(1.25);
   get('map-out').onclick = () => magnify(.8);
   get('map-close').onclick = () => dialog.close();
@@ -408,17 +422,87 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     magnify(Math.exp(clamp(-delta*.0018,-.5,.5)), e.clientX-r.left-r.width/2, e.clientY-r.top-r.height/2);
   };
   viewport.oncontextmenu = e => e.preventDefault();
-  viewport.onpointerdown = e => {
-    if (!e.isPrimary) {
-      if (drag && e.pointerType === 'touch') { drag.pan = true; moved = true; }
+  // Use the start of each gesture as a fixed reference. Pointer events for the
+  // two fingers arrive separately, including when both are moving together.
+  let gesture, frame;
+  const panButton = get('map-pan');
+  panButton.setAttribute('aria-pressed', 'false');
+  panButton.onclick = () => {
+    const active = panButton.getAttribute('aria-pressed') === 'true';
+    panButton.setAttribute('aria-pressed', String(!active));
+  };
+  function beginGesture() {
+    const [a,b] = touches.values();
+    gesture = undefined;
+    if (!a) return;
+    const r = viewport.getBoundingClientRect();
+    const cx = r.left + r.width/2, cy = r.top + r.height/2;
+    if (b) {
+      moved = true;
+      gesture = { cx, cy, zoom, distance: Math.max(8, Math.hypot(b.x-a.x,b.y-a.y)),
+        x:(a.x+b.x)/2-cx-panX, y:(a.y+b.y)/2-cy-panY };
       return;
     }
+    // After a pinch, the remaining finger can keep panning until it lifts.
+    gesture = { x:a.x, y:a.y, panX, panY, yaw, pitch, pan:moved || panButton.getAttribute('aria-pressed') === 'true' };
+    if (!gesture.pan && zoom > 1) {
+      // Keep the local area in view when rotating a magnified diagram.
+      let best = Infinity;
+      for (const card of cards) {
+        const p = project(card);
+        const dx = (p.x-centerX)*fit*zoom + panX + cx - a.x;
+        const dy = (p.y-centerY)*fit*zoom + panY + cy - a.y;
+        if (dx*dx+dy*dy < best) {
+          best = dx*dx+dy*dy;
+          gesture.pivot = { card, p };
+        }
+      }
+    }
+  }
+  function touchMove(e) {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, {x:e.clientX,y:e.clientY});
+    const [a,b] = touches.values(), g = gesture;
+    if (b) {
+      zoom = clamp(g.zoom * Math.hypot(b.x-a.x,b.y-a.y)/g.distance, .45, Math.max(6,2/fit));
+      panX = (a.x+b.x)/2-g.cx-g.x*zoom/g.zoom;
+      panY = (a.y+b.y)/2-g.cy-g.y*zoom/g.zoom;
+    } else {
+      const dx = a.x-g.x, dy = a.y-g.y;
+      if (!moved && Math.hypot(dx,dy) < 7) return;
+      moved = true;
+      if (g.pan) {
+        panX = g.panX + dx; panY = g.panY + dy;
+      } else {
+        const speed = .005 / Math.sqrt(Math.max(1,zoom));
+        yaw = g.yaw + dx*speed;
+        pitch = clamp(g.pitch-dy*speed,-1.52,1.52);
+        if (g.pivot) {
+          const p = project(g.pivot.card);
+          panX = g.panX + (g.pivot.p.x-p.x)*fit*zoom;
+          panY = g.panY + (g.pivot.p.y-p.y)*fit*zoom;
+        }
+      }
+    }
+    if (!frame) frame = requestAnimationFrame(() => { frame = undefined; paint(); });
+  }
+  viewport.onpointerdown = e => {
+    if (e.pointerType === 'touch') {
+      if (!touches.size) moved = false;
+      touches.set(e.pointerId, {x:e.clientX,y:e.clientY});
+      // Capture on the original button so a tap still activates that button.
+      e.target.setPointerCapture(e.pointerId);
+      beginGesture();
+      return;
+    }
+    if (!e.isPrimary || touches.size) return;
     if (e.button || e.shiftKey) e.preventDefault();
     moved = false;
     drag = { x:e.clientX, y:e.clientY, id:e.pointerId, pan:e.shiftKey || e.button !== 0 };
     if (drag.pan) viewport.setPointerCapture(e.pointerId);
   };
   viewport.onpointermove = e => {
+    if (e.pointerType === 'touch') return touchMove(e);
     if (!drag || e.pointerId !== drag.id || !e.buttons) return;
     const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
     if (!moved && Math.hypot(dx,dy)<4) return;
@@ -431,6 +515,7 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
     paint();
   };
   viewport.onpointerup = viewport.onpointercancel = viewport.onlostpointercapture = e => {
+    if (touches.delete(e.pointerId)) beginGesture();
     if (drag?.id === e.pointerId) drag = undefined;
   };
   viewport.onclick = e => {
@@ -450,10 +535,17 @@ globalThis.pFlow.showFlowMap = function (architecture, state, open) {
   let size;
   const observer = new ResizeObserver(() => {
     const next = viewport.clientWidth + 'x' + viewport.clientHeight;
-    if (size && size !== next) reset();
+    if (size && size !== next) {
+      reset(zoom !== 1 || panX !== 0 || panY !== 0 || yaw !== -.095 || pitch !== .66);
+      beginGesture();
+    }
     size = next;
   });
-  dialog.onclose = () => observer.disconnect();
+  dialog.onclose = () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    touches.clear();
+  };
   dialog.showModal();
   highlight();
   reset();
