@@ -38,6 +38,21 @@ jobs:
       - store_artifacts:
           path: dist/pflow.zip.sha256
           destination: pflow.zip.sha256
+      - run:
+          name: Rehearse next patch release without publishing
+          command: |
+            git fetch --tags --no-recurse-submodules origin
+            node packaging/auto-release.mjs prepare
+            RELEASE_TAG="v$(node -p 'require("./package.json").version')"
+            npm run publish:skill
+            npm run verify:skill
+            npm run build:release -- --tag "$RELEASE_TAG"
+            (cd dist && sha256sum -c pflow.zip.sha256)
+            mkdir -p /tmp/pflow-release-rehearsal
+            cp dist/pflow.zip dist/pflow.zip.sha256 /tmp/pflow-release-rehearsal/
+      - store_artifacts:
+          path: /tmp/pflow-release-rehearsal
+          destination: release-rehearsal
 
 workflows:
   verify:
