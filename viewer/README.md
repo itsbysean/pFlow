@@ -23,15 +23,15 @@ The inspector reads canonical the data contract objects. It shows relevant sourc
 
 **3D** appears above the diagram when a step links to another flow through `expandFlowId` or you have followed a detail link from a parent. Several unrelated flows, a decision alone, or an asynchronous transfer do not create a hierarchy.
 
-1. In **Refresh command**, select **3D**. The **Here** label marks your 2D location. Its sheet is pale blue in the light theme and a distinct gray in the dark theme. Opening a different route leaves that location unchanged.
-2. Follow the numbers and solid arrows. A solid arrow between sheets enters a detail or follows an explicit link to another flow. A dashed arrow leads back to a caller. An exception follows only an exception continuation. A direct link takes you to the named step, which can differ from the flow's start. Opening a step outside the active trail starts a new 2D trail in its flow.
-3. Select **2 routes** on **Input valid?**. Each branch button shows the number of choices for that step. A long list scrolls. Select **invalid → Return invalid input** to skip **Fetch state**. The source has a temporary outline for 1.6 seconds. The destination has a highlighted border and number. To see an exception, choose **valid → Fetch state**, then use the route button on **Fetch state**.
-4. Drag or use the arrow keys to rotate. Use **−** and **+** to zoom. Shift-drag or drag with two fingers to pan. **Reset** restores the camera and keeps the selected route.
-5. Select a sheet title to open its flow in 2D, or select a card body to inspect that step. **Esc** closes the choices first, then the map. Closing the map preserves the original 2D trail. Branch choices apply only while the map is open.
+1. In **Refresh command**, select **3D**. **Here** marks your original flow. Solid arrows show forward steps and calls. Dashed arrows lead back to callers.
+2. Hover over **invalid** on the line from **Input valid?** to preview the path. Click to keep it highlighted. Select **exception** to compare paths. Shared destinations appear once per call site. The other branches stay in place.
+3. Select a card to highlight its incoming and outgoing paths. Click empty space, repeat the selection or press **Esc** to clear it. Press **Esc** with no selection to close the map.
+4. Drag or use the arrow keys to rotate. Pan with the right or middle mouse button, Shift-drag, Shift + arrow keys or two fingers. Scroll to zoom at the pointer. **−** and **+** zoom at the center. **Reset** restores the camera and keeps the selection.
+5. Double-click a card or press **Enter** on it to inspect that step in 2D. Select a layer title to open its flow. A transfer outside the original trail starts a new trail at the destination flow.
 
-### What the path means
+### What the map means
 
-The map illustrates one possible route. It does not measure execution times or trace a running process. Explicit next steps and branches can appear with a timing warning. The map stops at asynchronous transfers, unknown call or return timing, unmatched continuations, loops, recursion, 24 layers or 100 steps. Use the 2D diagram and evidence panel to inspect alternatives and verify the underlying evidence.
+The map shows documented alternatives. It does not record a live execution. A warning identifies unknown timing. Paths stop at asynchronous transfers, unknown call or return timing, unmatched continuations, loops, recursion, 24 layers or 100 steps per path. The viewer limits the overview to 256 cards and 256 route samples and warns when it omits paths. Use the 2D diagram to inspect omitted details.
 
 ## Documentation and evidence
 

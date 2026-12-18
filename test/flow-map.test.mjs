@@ -65,3 +65,34 @@ test('the last allowed step cannot create an empty detail sheet', () => {
   assert.equal(result.steps.length, 100);
   assert.equal(result.layers.length, 1);
 });
+
+test('the overview shares return cards and separates normal and exceptional continuations', () => {
+  const { root, caller, detail } = fixture();
+  const graph = pFlow.buildFlowGraph({flows:[root, caller, detail]}, {path:[{flowId:root.id}]});
+  assert.equal(graph.sheets.length, 3);
+  assert.equal(graph.cards.length, 14);
+  const card = node => graph.cards.find(c => c.node === node);
+  assert.equal(card(caller.nodes[2]).incoming.length, 2);
+  assert.deepEqual(card(detail.nodes[3]).outgoing.map(w => w.to.node), [caller.nodes[2]]);
+  assert.deepEqual(card(detail.nodes[5]).outgoing.map(w => w.to.node), [caller.nodes[3]]);
+  assert.equal(graph.notices.length, 0);
+});
+
+test('successive diamonds share joins without enumerating exponentially many routes', () => {
+  const flow = {id:'root', startNodeId:'d0', nodes:[{id:'d0'}], edges:[]};
+  for (let i=0; i<20; i++) {
+    const join = 'd'+(i+1);
+    flow.nodes.push({id:join});
+    for (const side of ['a','b']) {
+      const id = side+i;
+      flow.nodes.push({id});
+      flow.edges.push({id:'in'+id, from:'d'+i, to:id, label:side, kind:'branch', mode:'sync'},
+        {id:'out'+id, from:id, to:join, kind:'next', mode:'sync'});
+    }
+  }
+  const graph = pFlow.buildFlowGraph({flows:[flow]}, {path:[{flowId:flow.id}]});
+  assert.equal(graph.cards.length,61);
+  assert.equal(graph.wires.length,80);
+  assert.deepEqual(graph.notices,[]);
+  assert.ok(graph.wires.every(w => w.from.x < w.to.x));
+});

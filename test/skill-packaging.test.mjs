@@ -32,10 +32,13 @@ for(const name of ['code','onboarding','deployment'])test(`${name}: clean instal
  if (name === 'code') {
    await page.click('#open-map');
    assert.equal(await page.locator('.map-sheet').count(), 3);
-   await page.getByRole('button', {name:'2 routes for Input valid?'}).click();
    await page.getByRole('button', {name:/invalid → Return invalid input/}).click();
    assert.equal(await page.locator('.map-destination').innerText(), 'Return invalid input');
    await page.keyboard.press('Escape');
+   assert.equal(await page.locator('.map-step.dim').count(), 0);
+   assert.ok(await page.locator('#flow-map').isVisible());
+   await page.keyboard.press('Escape');
+   assert.ok(await page.locator('#flow-map').isHidden());
  }
  const flow=f.graph.flows.find(f=>f.nodes.some(n=>n.docs?.some(d=>d.anchor===n.id))),node=flow.nodes.find(n=>n.docs?.some(d=>d.anchor===n.id));await page.getByLabel('Displayed flow').selectOption(flow.id);await page.locator(`.diagram-node[data-node-id="${node.id}"] .diagram-node-select`).focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.doc-target').getAttribute('id'),node.id);await page.locator(`#document-body section[id="${node.id}"] > .section-actions .section-locate`).click();assert.equal(await page.locator('.diagram-node.is-selected').getAttribute('data-node-id'),node.id);
  await revealExplanation(page,'details');await page.locator('#source-references button').first().click();assert.equal(await page.locator('#source-snippet').isVisible(),true);

@@ -64,14 +64,13 @@ test('homepage demos offer node routes only for the nested example',async t=>{
  const previews=page.locator('.demo-preview-heading');
  for(const language of languages){
   await page.locator('[data-language="'+language+'"]').click();
-  assert.match(await previews.first().innerText(),/3D.*2 routes.*invalid/);
+  assert.match(await previews.first().innerText(),/3D.*invalid/);
   assert.match(await previews.last().innerText(),/2D/);
  }
  await page.locator('iframe[src*="/architecture/"]').scrollIntoViewIfNeeded();
  const architecture=page.frameLocator('iframe[src*="/architecture/"]');
  await architecture.locator('#open-map').click();
  assert.equal(await architecture.locator('.map-sheet').count(),3);
- await architecture.getByRole('button',{name:'2 routes for Input valid?'}).click();
  await architecture.getByRole('button',{name:/invalid → Return invalid input/}).click();
  assert.equal(await architecture.locator('.map-destination').innerText(),'Return invalid input');
  const processDemo=page.frameLocator('iframe[src*="/process/"]');
