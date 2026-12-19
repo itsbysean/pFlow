@@ -13733,7 +13733,7 @@ function checkPublication(value) {
 // package.json
 var package_default = {
   name: "pflow-data-contract",
-  version: "1.0.10",
+  version: "1.0.11",
   private: true,
   type: "module",
   scripts: {
